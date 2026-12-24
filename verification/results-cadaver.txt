@@ -1,0 +1,30 @@
+
+studio as it is
+ comminution 75 bone 1: screw moment at 7.5 Nm 1.72 (measured 2.7), at 5 Nm 1.15 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 20/19/43 | McDonnell 1+1 25/24/57  1+1F 21/22/48  2+2 14/5/46
+ comminution 75 bone 0.6: screw moment at 7.5 Nm 1.69 (measured 2.7), at 5 Nm 1.13 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 23/24/48 | McDonnell 1+1 28/31/60  1+1F 24/28/52  2+2 14/8/48
+ comminution 95 bone 1: screw moment at 7.5 Nm 2.03 (measured 2.7), at 5 Nm 1.35 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 25/19/45 | McDonnell 1+1 33/25/59  1+1F 25/23/50  2+2 20/6/48
+ comminution 95 bone 0.6: screw moment at 7.5 Nm 1.96 (measured 2.7), at 5 Nm 1.31 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 28/25/49 | McDonnell 1+1 35/32/63  1+1F 28/29/54  2+2 20/9/50
+
+softer bone grip (2)
+ comminution 75 bone 1: screw moment at 7.5 Nm 1.43 (measured 2.7), at 5 Nm 0.95 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 24/22/52 | McDonnell 1+1 28/27/63  1+1F 22/24/55  2+2 15/5/51
+ comminution 75 bone 0.6: screw moment at 7.5 Nm 1.29 (measured 2.7), at 5 Nm 0.86 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 29/30/60 | McDonnell 1+1 32/35/69  1+1F 26/31/62  2+2 15/8/55
+ comminution 95 bone 1: screw moment at 7.5 Nm 1.73 (measured 2.7), at 5 Nm 1.15 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 30/22/54 | McDonnell 1+1 36/27/66  1+1F 27/24/57  2+2 21/5/53
+ comminution 95 bone 0.6: screw moment at 7.5 Nm 1.55 (measured 2.7), at 5 Nm 1.03 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 36/31/62 | McDonnell 1+1 41/36/73  1+1F 31/32/64  2+2 21/8/57
+
+grip 2, broken body 0.02
+ comminution 75 bone 1: screw moment at 7.5 Nm 1.74 (measured 2.7), at 5 Nm 1.16 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 31/23/55 | McDonnell 1+1 37/28/67  1+1F 27/24/57  2+2 21/5/53
+ comminution 75 bone 0.6: screw moment at 7.5 Nm 1.56 (measured 2.7), at 5 Nm 1.04 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 36/31/63 | McDonnell 1+1 42/37/74  1+1F 31/32/64  2+2 22/8/58
+ comminution 95 bone 1: screw moment at 7.5 Nm 1.99 (measured 2.7), at 5 Nm 1.33 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 37/23/56 | McDonnell 1+1 46/28/68  1+1F 31/25/58  2+2 27/5/54
+ comminution 95 bone 0.6: screw moment at 7.5 Nm 1.80 (measured 2.7), at 5 Nm 1.20 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 43/32/65 | McDonnell 1+1 51/38/76  1+1F 35/33/66  2+2 27/9/59
+
+grip 1.5, body 0.02
+ comminution 75 bone 1: screw moment at 7.5 Nm 1.62 (measured 2.7), at 5 Nm 1.08 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 33/24/58 | McDonnell 1+1 39/29/70  1+1F 28/25/60  2+2 22/5/55
+ comminution 75 bone 0.6: screw moment at 7.5 Nm 1.42 (measured 2.7), at 5 Nm 0.94 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 39/33/68 | McDonnell 1+1 44/39/78  1+1F 32/33/68  2+2 22/8/61
+ comminution 95 bone 1: screw moment at 7.5 Nm 1.87 (measured 2.7), at 5 Nm 1.25 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 40/24/60 | McDonnell 1+1 48/29/71  1+1F 32/25/61  2+2 27/5/56
+ comminution 95 bone 0.6: screw moment at 7.5 Nm 1.65 (measured 2.7), at 5 Nm 1.10 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 47/34/70 | McDonnell 1+1 54/40/80  1+1F 37/34/70  2+2 28/9/62
+
+grip 1, body .02
+ comminution 75 bone 1: screw moment at 7.5 Nm 1.43 (measured 2.7), at 5 Nm 0.95 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 37/26/65 | McDonnell 1+1 41/30/75  1+1F 29/26/65  2+2 22/5/59
+ comminution 75 bone 0.6: screw moment at 7.5 Nm 1.19 (measured 2.7), at 5 Nm 0.79 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 44/37/76 | McDonnell 1+1 47/41/84  1+1F 33/35/75  2+2 23/8/66
+ comminution 95 bone 1: screw moment at 7.5 Nm 1.67 (measured 2.7), at 5 Nm 1.12 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 45/26/66 | McDonnell 1+1 52/31/77  1+1F 33/26/67  2+2 28/5/60
+ comminution 95 bone 0.6: screw moment at 7.5 Nm 1.41 (measured 2.7), at 5 Nm 0.94 (1.2-1.7) | motion % FE/side/rot  Zhao 1+1 53/38/78 | McDonnell 1+1 58/43/86  1+1F 38/36/76  2+2 29/9/68

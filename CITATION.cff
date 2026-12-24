@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this model, please cite it and state the version."
+title: "Spine fixation studio"
+type: software
+version: "1.1"
+date-released: 2026-12-24
+authors:
+  - given-names: Ganesalingam
+    family-names: Narenthiran
+    email: g.narenthiran@gmail.com
+abstract: "Interactive model of spinal fracture fixation. For education and research only. Not validated. Not for clinical use or clinical decision-making. Modelling code written with Claude (Anthropic)."

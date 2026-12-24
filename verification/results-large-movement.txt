@@ -1,0 +1,6 @@
+no fixation settling: studio  4.29  large  4.40 | flexion 7.5 Nm: studio  12.82  large  12.82
+1+1         corrected angle: studio   2.15  large-movement   2.05 | settling: studio  3.89  large  3.92 | flexion 7.5 Nm: studio   1.87  large   1.88
+2+2         corrected angle: studio   1.21  large-movement   1.14 | settling: studio  3.41  large  3.42 | flexion 7.5 Nm: studio   1.08  large   1.08
+3+3         corrected angle: studio   1.17  large-movement   1.11 | settling: studio  3.39  large  3.40 | flexion 7.5 Nm: studio   1.07  large   1.07
+B2 2+2      corrected angle: studio   6.34  large-movement   6.25 | settling: studio  3.62  large  3.63 | flexion 7.5 Nm: studio   1.17  large   1.17
+L3 C 2+2    corrected angle: studio  -8.11  large-movement  -8.54 | settling: studio  3.48  large  3.47 | flexion 7.5 Nm: studio   1.08  large   1.08

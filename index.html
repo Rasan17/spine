@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Spine fixation studio</title>
+<meta name="claude:search" content="An interactive 3D spine model for virtual thoracolumbar fracture fixation. Choose a fracture, place pedicle screws and rods, decide how many segments to fix, then see the correction, implant loads and a stability verdict. Two plans can be compared side by side and exported as CSV. Vertebrae segmented from a CT can be imported. Deep teal viewport with white control panels. A simulator for education and research, not for clinical decisions, also called a virtual spine surgery lab. By Ganesalingam Narenthiran.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1817);--ink:light-dark(#10211f,#e8f0ee);--soft:light-dark(#4d615e,#a3b8b4);--line:light-dark(#d5dfdd,#2b3b39);--fill:light-dark(#eef4f3,#1a2826);--act:light-dark(#0b6b66,#5ed3c9);--onact:light-dark(#fff,#06201e);--ok:light-dark(#0b6b66,#5ed3c9);--warn:light-dark(#8a5a00,#f0b549);--bad:light-dark(#c23a18,#ff8363)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px}
+h1{font-size:24px;line-height:1.1;margin:0;font-weight:700;margin-right:auto}
+h2{font-size:30px;line-height:1.1;margin:0 0 8px}h3{font-size:16px;margin:20px 0 8px;font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:40px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--act)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+select{width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+#warn{margin:0;padding:9px 16px;background:#b83414;color:#fff;font-size:17px;line-height:1.35;text-align:center}h1 small{font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap}#cred{margin:0;padding:0 16px 10px;font-size:14px;line-height:1.45}
+.app{display:grid;grid-template-columns:320px minmax(0,1fr) 340px;height:max(620px,calc(100vh - var(--head,150px)));border-block:1px solid var(--line)}
+.panel{overflow-y:auto;padding:0 16px 24px}
+#stage{position:relative;background:radial-gradient(circle at 50% 38%,#1f6660,#0c3431 75%);color:#fff;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#wait{position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+.over{position:absolute;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}.over>*{pointer-events:auto}
+.over button{background:#0a2b29d9;border-color:#ffffff40;color:#fff}.over button[aria-pressed=true]{background:#fff;color:#0c3431;font-weight:600}
+.top{top:12px}.bot{bottom:12px}
+#bendnote{align-self:center;padding:4px 10px;background:#0a2b29d9;border-radius:6px}
+.show{position:absolute;right:12px;top:64px;background:#0a2b29e6;border-radius:6px;font-size:14px}.show summary{padding:9px 14px;cursor:pointer}.show div{padding:0 14px 12px;display:grid;gap:4px}.show input[type=range]{width:150px;accent-color:#7fe0d6}
+.fade{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:40px;background:#0a2b29d9;border:1px solid #ffffff40;border-radius:6px}.fade input{width:110px;accent-color:#7fe0d6}
+#ax{position:absolute;right:0;top:0;bottom:0;width:360px;overflow-y:auto;background:#0a2422;border-left:1px solid #ffffff2e;padding:12px;font-size:14px}#ax button,#ax select{background:#12423e;border-color:#ffffff40;color:#fff;min-height:38px;padding:4px 10px}#ax button:disabled{opacity:.35}
+.axv{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}#ax button[aria-pressed=true]{background:#fff;color:#0c3431;font-weight:600}
+.axh{display:grid;grid-template-columns:42px 1fr 42px auto;gap:6px}#axC{display:block;width:100%;aspect-ratio:1;margin-top:10px;background:#071d1b;border-radius:6px;touch-action:none;cursor:crosshair}#ax p{margin:8px 0}#axHint{color:#b9d3cf}#axOut{font-weight:600}#axOut.bad{color:#ffb199}#ax .sl{margin-top:6px;font-size:14px}#ax .sl input{accent-color:#7fe0d6}#ax .row{margin-top:8px;gap:6px}
+#stage.axon #view{width:calc(100% - 360px)}#stage.axon .over,#stage.axon .show{right:372px}.reg{padding-bottom:12px}
+.tabs{display:flex;position:sticky;top:0;background:var(--bg);z-index:2;margin:0 -16px;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 2px;min-height:46px;background:none}.tabs [aria-selected=true]{border-color:var(--act);font-weight:600}
+.f{display:block;margin-top:12px}.f>span{display:block;font-size:14px;color:var(--soft);margin-bottom:3px}
+.sl{display:grid;grid-template-columns:1fr auto;margin-top:12px;font-size:15px}.sl output{font-weight:600;font-variant-numeric:tabular-nums}.sl input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--act)}
+.ck{display:flex;gap:10px;align-items:center;min-height:40px}.ck input{width:20px;height:20px;accent-color:var(--act)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.stp{display:grid;grid-template-columns:1fr 44px 36px 44px;align-items:center;gap:4px;margin-top:8px}.stp button{padding:0;font-size:20px;min-height:44px}.stp b{text-align:center;font-size:20px}
+#map div{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;text-align:center;gap:4px;padding:2px 0}#map .fx{background:light-dark(#fbe1d8,#4a251a);border-radius:6px}
+#map button{min-height:34px;padding:2px;font-size:14px;color:var(--soft);border-style:dashed}#map button.ok,#map button.warn,#map button.bad{border-style:solid;color:var(--ink);background:var(--fill)}#map button.warn{border-color:var(--warn)}#map button.bad{border-color:var(--bad);color:var(--bad)}#map button.on{outline:3px solid var(--act)}
+#scBox{background:var(--fill);border-radius:8px;padding:12px;margin-top:12px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hint{font-size:14px;color:var(--soft);margin:8px 0}
+#verdict{margin:0 -16px;padding:16px;color:#fff;background:#0b6b66}#verdict.warn{background:#8a5a00}#verdict.bad{background:#b83414}
+#verdict strong{display:block;font-size:38px;line-height:1.05}#verdict p{margin:4px 0 0;font-size:15px}
+.bar{display:grid;grid-template-columns:92px 1fr 104px;gap:8px;align-items:center;font-size:14px;margin:6px 0}.bar.m{grid-template-columns:92px 1fr 92px}.bar i{height:14px;background:var(--fill);position:relative;display:block}.bar u{position:absolute;top:0;bottom:0;background:var(--act)}.bar u.warn{background:var(--warn)}.bar u.bad{background:var(--bad)}.bar s{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}.bar small{font-weight:400;color:var(--soft)}
+#checks{list-style:none;margin:0;padding:0}#checks li{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}#checks em{font-style:normal;text-align:right;max-width:120px;font-weight:600}#checks small{display:block;color:var(--soft);font-size:13px}
+#checks .ok>b,strong.ok{color:var(--ok)}#checks .warn>b,strong.warn{color:var(--warn)}#checks .bad>b,strong.bad{color:var(--bad)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:baseline}th{font-weight:600;color:var(--soft);font-size:14px}
+#pinCard table{font-size:14px}#pinCard th,#pinCard td{padding:6px 8px 6px 0}#pinCard td:nth-child(4){font-weight:600;white-space:nowrap}#scores td{font-size:14px;padding-right:8px}.cur{background:var(--fill)}#cmp button{border:0;background:none;padding:0;min-height:32px;text-align:left;color:var(--act);text-decoration:underline;text-underline-offset:3px}
+.err{color:var(--bad);font-weight:600}#ctBox table{font-size:14px}#ctBox th,#ctBox td{padding:6px 6px 6px 0}#ctFile{width:100%}#ctHow{margin-top:16px}#ctHow summary{cursor:pointer;font-weight:600;min-height:32px}.how{padding-left:20px;font-size:15px}.how li{margin:6px 0}
+.band{padding:clamp(32px,4vw,56px) max(16px,calc(50vw - 620px))}.band+.band{border-top:1px solid var(--line)}.band p{max-width:70ch}a{color:var(--act)}
+.refs li{margin:6px 0;max-width:90ch;font-size:15px}
+#err{background:#b83414;color:#fff;padding:10px 16px;margin:0}#sumbox{padding:0 16px 12px}#sumtext{width:100%;height:180px;background:var(--fill);border:1px solid var(--line);border-radius:6px;padding:8px}
+@media(max-width:1150px){.app{grid-template-columns:1fr 1fr;height:auto}#stage{grid-column:1/-1;grid-row:1;height:min(62vh,600px)}.panel{overflow:visible}}
+@media(max-width:620px){.app{grid-template-columns:minmax(0,1fr)}.panel.res{grid-row:2}#stage{height:64vh}table{font-size:13px}.scroll .name{position:sticky;left:0;width:36vw;background:var(--bg)}.over button{padding:6px 10px;font-size:14px}#ax{left:0;width:auto;border:0}#axFocus{display:none}#stage.axon{height:max(64vh,640px)}#stage.axon #view{width:100%}h2{font-size:26px}}
+</style></head><body>
+<div id="top0"><p id="warn"><b>For education and research only. Not validated. Not for clinical use or clinical decision-making.</b></p>
+<header><h1>Spine fixation studio <small>Version 1.1</small></h1><button id="import" type="button">Import CT</button><button id="undo" type="button">Undo</button><button id="redo" type="button">Redo</button><button id="reset" type="button">Reset</button><button id="copy" type="button">Copy plan</button><button id="csv" type="button">Export CSV</button></header>
+<p id="cred"><b>Ganesalingam Narenthiran MB ChB FEBNS FRCS(SN)</b>, neurosurgeon: concept, clinical question and direction. <a href="mailto:g.narenthiran@gmail.com">g.narenthiran@gmail.com</a>. 24 December 2026. Modelling code written with Claude (Anthropic). Some features come from an earlier simulator made with ChatGPT. <b>© 2026 Ganesalingam Narenthiran. All rights reserved.</b></p></div>
+<p id="err" hidden></p>
+<div id="sumbox" hidden><label for="sumtext" id="sumlab">Copy this summary by hand</label><textarea id="sumtext" readonly></textarea></div>
+<div class="app">
+<section class="panel" aria-label="Controls">
+ <div class="reg"><label class="f"><span>Spine region</span><select id="preset"></select></label><div class="two"><label class="f"><span>From</span><select id="top"></select></label><label class="f"><span>To</span><select id="bot"></select></label></div><p class="hint err" id="regMsg" role="status" hidden></p></div>
+ <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="fr" aria-selected="false">Fracture</button><button type="button" role="tab" data-tab="fx" aria-selected="true">Fixation</button><button type="button" role="tab" data-tab="pt" aria-selected="false">Patient</button><button type="button" role="tab" data-tab="ct" aria-selected="false">CT</button></div>
+ <div data-pane="fr" hidden>
+  <label class="f"><span>Fractured vertebra</span><select id="level"></select></label>
+  <label class="f"><span>AO Spine type (sets the sliders below)</span><select id="type"></select></label>
+  <div id="frS"></div>
+  <label class="f"><span>Fragment spread</span><select id="app"></select></label>
+  <label class="f"><span>Posterior ligaments</span><select id="plc"></select></label>
+  <label class="f"><span>Neurology</span><select id="neuro"></select></label>
+ </div>
+ <div data-pane="fx">
+  <h3>How many segments to fix</h3>
+  <div class="stp"><span>Levels above</span><button type="button" id="upM" aria-label="One fewer level above">−</button><b id="upN"></b><button type="button" id="upP" aria-label="One more level above">+</button></div>
+  <div class="stp"><span>Levels below</span><button type="button" id="downM" aria-label="One fewer level below">−</button><b id="downN"></b><button type="button" id="downP" aria-label="One more level below">+</button></div>
+  <label class="ck"><input type="checkbox" id="index">Screws in the fractured vertebra</label>
+  <h3>Correction</h3><div id="fxS"></div>
+  <h3>Screws, seen from behind</h3>
+  <div id="map"></div>
+  <p class="hint" id="scHint">Press a screw to edit it. You can also press the rings on the 3D model.</p>
+  <div id="scBox" hidden><b id="scName"></b><div id="scS"></div><label class="ck"><input type="checkbox" id="cem">Cement-augmented</label><p class="hint" id="scOut"></p><div class="row"><button type="button" id="scAx">Axial planner</button><button type="button" id="scSag">Sagittal planner</button><button type="button" id="scBoth">Match other side</button><button type="button" id="scDel">Remove</button></div></div>
+  <h3>Implants</h3>
+  <div class="two"><label class="f"><span>Rod material</span><select id="rod"></select></label><label class="f"><span>Rod diameter</span><select id="rodD"></select></label></div>
+  <label class="f"><span>Screw head</span><select id="head"></select></label>
+  <label class="f"><span>Front column support</span><select id="support"></select></label>
+  <label class="ck"><input type="checkbox" id="cross">Crosslinks</label>
+  <label class="ck"><input type="checkbox" id="lami">Laminectomy at the fracture</label>
+  <button type="button" id="scFit" hidden></button>
+  <button type="button" id="scAllCem">Cement all screws, on or off</button>
+ </div>
+ <div data-pane="pt" hidden><div id="ptS"></div><p class="hint" id="bmdword"></p><label class="f"><span>Activity being tested</span><select id="load"></select></label></div>
+ <div data-pane="ct" hidden>
+  <h3>Use a patient's own vertebrae</h3>
+  <p class="hint">Files stay in this browser. Nothing is uploaded, and the anatomy is gone when you close or reload the page.</p>
+  <label class="f"><span>Slicer export (.json), or one STL file per vertebra</span><input type="file" id="ctFile" multiple accept=".json,.stl"></label>
+  <p class="hint" id="ctMsg" role="status"></p>
+  <div id="ctBox" hidden><p id="ctFound"></p><p id="ctOdd" class="err" role="status" hidden></p><ul id="ctNotes" class="how" hidden></ul><div class="scroll"><table><thead><tr><th>Level</th><th>Front</th><th>Back</th><th>Left pedicle</th><th>Right pedicle</th><th>HU</th></tr></thead><tbody id="ctRows"></tbody></table></div><p class="hint">Heights and pedicle widths in mm. HU is a rough mean for the vertebral body, shown only when the Slicer script was used; bone density stays as you set it under Patient.</p><p class="hint">The surfaces do not show ligaments, comminution or neurology, and canal narrowing is easily missed. Set these under Fracture.</p><button type="button" id="ctLeave">Back to the generic spine</button></div>
+  <details id="ctHow" open><summary>How to get the vertebrae out of a CT</summary><ol class="how"><li>Load the CT in 3D Slicer.</li><li>Segment the vertebrae. The free TotalSegmentator extension does this and names the levels. Use normal quality, not fast mode: in our test fast mode hid part of the collapse and made pedicles look up to 6 mm too wide.</li><li>Check every level by eye, and the edges of the broken vertebra. In our test part of T10 was labelled as T11. The script puts detached pieces like that right and lists them, but it misses labels joined by a thin bridge.</li><li>Copy the script below, paste it into Slicer's Python console and press Return.</li><li>Import the file it saves to your Desktop, spine-export.json.</li></ol><button type="button" id="ctScript">Copy the Slicer script</button><p class="hint">Or export the segments from Slicer as STL files with the level in each file name.</p></details>
+ </div>
+</section>
+<section id="stage" aria-label="3D spine model"><canvas id="view"></canvas><div id="wait">Shaping the vertebrae…</div>
+ <div class="over top"><button type="button" data-stage="pre">Injured</button><button type="button" data-stage="red">Corrected</button><button type="button" data-stage="load">Under load</button><button type="button" data-stage="bend">Bend test</button><span id="bendnote" hidden></span></div>
+ <details class="show"><summary>Display</summary><div><label><input type="checkbox" id="v-cut"> Cut through the midline</label><label><input type="checkbox" id="v-ghost"> Normal spine as a ghost</label><label><input type="checkbox" id="v-cord"> Thecal sac</label><label><input type="checkbox" id="v-lig"> Posterior ligaments</label><label><input type="checkbox" id="v-pelvis"> Pelvis (with the sacrum)</label><label><input type="checkbox" id="v-heat"> Colour rods by stress</label><label><input type="checkbox" id="v-ang"> Angle lines (side view)</label><label><input type="checkbox" id="v-names"> Names of the vertebrae</label></div></details>
+ <div class="over bot"><button type="button" data-cam="post">Back</button><button type="button" data-cam="lat">Side</button><button type="button" data-cam="front">Front</button><button type="button" data-cam="obl">Oblique</button><button type="button" data-cam="top">Top</button><button type="button" id="camAll">Fit all</button><button type="button" id="axBtn" aria-pressed="false">Axial planner</button><button type="button" id="sagBtn" aria-pressed="false">Sagittal planner</button><button type="button" id="hw" aria-pressed="false">Hardware only</button><label class="fade">Fade bone<input type="range" id="v-bone" min="5" max="100" step="5" aria-label="Bone opacity, from faded to solid"></label></div>
+ <section id="ax" aria-label="Screw planner" hidden>
+  <div class="axv"><button type="button" id="axV-ax" aria-pressed="true">Axial</button><button type="button" id="axV-sag" aria-pressed="false">Sagittal</button></div>
+  <div class="axh"><button type="button" id="axUp" aria-label="Next vertebra up">↑</button><select id="axLv" aria-label="Vertebra"></select><button type="button" id="axDn" aria-label="Next vertebra down">↓</button><button type="button" id="axX">Close</button></div>
+  <canvas id="axC" tabindex="0" aria-label="Slice through the vertebra. Drag the entry or tip of a screw. Arrow keys nudge the chosen end, Page Up and Page Down move the slice."></canvas>
+  <p id="axHint"></p>
+  <div id="axAdd" class="row"><button type="button" id="axAddR">Add right screw</button><button type="button" id="axAddL">Add left screw</button></div>
+  <div id="axSides" class="row"><button type="button" id="axToR">Right screw</button><button type="button" id="axToL">Left screw</button></div>
+  <div id="axEd"><p id="axOut" role="status"></p><label class="sl"><span>Screw length</span><output id="axLenV"></output><input type="range" id="axLen" min="6" max="80" step="1"></label>
+  <div class="row"><button type="button" id="axE">Entry slice</button><button type="button" id="axTip">Tip slice</button><button type="button" id="axAl">Along screw</button><button type="button" id="axSurf" hidden>Entry to bone surface</button></div></div>
+  <div id="axS"></div><div class="row"><button type="button" id="axFl">Straighten the slice</button><button type="button" id="axFocus">Close-up in 3D</button></div>
+ </section>
+</section>
+<section class="panel res" aria-label="Results">
+ <div id="verdict" aria-live="polite"><p>Model result</p><strong id="vw"></strong><p id="vc"></p><p id="vr"></p></div>
+ <div id="pinCard"><div class="row"><button type="button" id="pinBtn">Pin this plan</button></div><p class="hint" id="pinHint">Pin a plan, then change it to see the two side by side.</p>
+ <div id="pinBox" hidden><p class="hint" id="pinNote" role="status"></p><table><thead><tr><th>Measure</th><th>Pinned</th><th>Now</th><th>Change</th></tr></thead><tbody id="pinRows"></tbody></table><p class="hint">Motion is a percentage of the intact spine. Stress and hold are percentages of the working limit. Kyphosis is positive.</p><div class="row"><button type="button" id="pinLoad">Go back to the pinned plan</button><button type="button" id="pinOff">Unpin</button></div></div></div>
+ <h3>Local angle, vertebra above to vertebra below</h3><div id="align"></div><p class="hint" id="corr"></p>
+ <h3>Motion against the intact spine</h3><div id="motion"></div><p class="hint">The upright mark is the intact spine, 100%.</p>
+ <h3>Stability checks</h3><ul id="checks"></ul>
+ <h3>Scores</h3><table><tbody id="scores"></tbody></table>
+</section>
+</div>
+<section class="band"><h2>How many segments does this fracture need?</h2><p>Each row solves the current fracture, correction and patient again with standard screws. Press a construct to load it.</p>
+<div class="scroll"><table><thead><tr><th class="name">Construct</th><th>Segments fixed</th><th>Flexion and extension</th><th>Side bending</th><th>Rotation</th><th>Correction</th><th>Settling</th><th>Rod stress</th><th>Screw bending</th><th>Verdict</th></tr></thead><tbody id="cmp"></tbody></table></div>
+<p class="hint">Motion is a percentage of the intact spine; stresses are a percentage of the working limit. Passes checks means every check in the model is met; the pass marks are assumptions, not clinical thresholds. Unstable means the spine still moves or settles too much. At risk means it is held, but an implant, a screw position, the load sharing score or the alignment fails its check.</p></section>
+<section class="band"><h2>What the numbers rest on</h2>
+<p><b>This model is for education and research only. It has not been validated on patients and must not be used for clinical decisions or to plan an operation.</b> The anatomy is generic unless you import a CT, and the loads and tissue stiffness are generic either way. Use it to compare constructs with each other, not to read off absolute values.</p>
+<div class="scroll"><table><thead><tr><th class="name">Part of the model</th><th>How it works</th><th>Basis</th></tr></thead><tbody>
+<tr><td class="name">Spine</td><td>The chosen region, from the occiput to the sacrum, as rigid vertebrae joined by 6-axis springs, solved by the finite element stiffness method</td><td>Standard mechanics</td></tr>
+<tr><td class="name">Neck and upper thoracic levels</td><td>Shapes are simplified. Motion at occiput to C1 and C1 to C2 is as measured at 1.5 Nm. Sizes, C2 to T5 motion, and the smaller share of body weight carried higher up are rounded estimates, not fitted to data. Fracture stiffness and pass marks were set for the thoracolumbar spine, so neck verdicts are much less certain. The vertebral artery and nerve roots are not modelled. Fractures can be placed from C3 to L5</td><td>Motion [18]; for comparison [19–21]. Neck score is SLIC [24]</td></tr>
+<tr><td class="name">Neck screws</td><td>Occipital bone; C1 lateral mass; C2 pedicle; C3 to C6 lateral mass, 25° outwards and 30° up; C7 pedicle. Lengths start short of the far cortex</td><td>Lateral mass length [22], occipital thickness [23]</td></tr>
+<tr><td class="name">Pelvis</td><td>Hip bones, coccyx and pubic symphysis are drawn around the sacrum for orientation and move with it. They are generic, also when a CT is loaded. They carry no load and no screws, and the sacroiliac joints are drawn with a 3 mm space but do not move</td><td>Drawn by hand, not measured</td></tr>
+<tr><td class="name">Axial and sagittal planner</td><td>A true cut through the drawn or scanned bone, one vertebra at a time, at any position, yaw, pitch and roll. The entry and tip you set drive the same screw in the 3D model and the stability results. Length outside bone is measured along the screw's axis. Grid squares are 10 mm</td><td>Geometry only</td></tr>
+<tr><td class="name">Lumbar motion</td><td>Stiffness set from cadaver ranges at 10 Nm</td><td>Published data [1]</td></tr>
+<tr><td class="name">Thoracic motion, vertebral and pedicle size</td><td>Representative values for each level</td><td>Approximate, from general textbook values; pedicle trends agree with [2]</td></tr>
+<tr><td class="name">Normal alignment</td><td>Nearly straight at the thoracolumbar junction, lordosis increasing below L1–2</td><td>Pattern from [3]; exact angles are chosen</td></tr>
+<tr><td class="name">Local angle</td><td>Cobb angle from the top of the vertebra above to the bottom of the vertebra below, drawn as dashed lines in the side view</td><td>Cobb angle recommended for sagittal alignment in [17]</td></tr>
+<tr><td class="name">Fracture and ligament damage</td><td>Comminution softens the body; torn ligaments keep 5% of their stiffness</td><td>Assumption, column concept from [4]</td></tr>
+<tr><td class="name">Correction</td><td>Rods bent to the planned angle pull against softened tissue; half of that force is assumed to relax</td><td>Assumption</td></tr>
+<tr><td class="name">Sideways correction</td><td>Both rods are contoured sideways, one side is lengthened and the other shortened. The tilt is assumed to be recent and mobile; an old, stiff curve would correct less</td><td>Assumption. The 10° pass mark borrows the usual definition of scoliosis [16]; it is not a trauma threshold</td></tr>
+<tr><td class="name">Screw hold</td><td>346 N pull-out for a 6 × 40 mm screw at 0.39 g/cm², scaled by density, size and breach. Half the screws loosened within 30 cycles at 250 N in that study, so a third of that load is taken as tolerable</td><td>Anchor from [5]; scaling assumed</td></tr>
+<tr><td class="name">Screw length</td><td>With a CT, the solid core of the screw is followed through the scanned bone. Suggested screws use the longest 5 mm step, up to the usual length for the level, that stops 2 mm inside the far wall. Without a CT, the body is an oval</td><td>Geometry; the 2 mm margin is chosen. Checked against the outline of VerSe case 264 [15]</td></tr>
+<tr><td class="name">Screw aim and entry</td><td>Screws follow the usual pedicle angle for the level. At T11 and T12 they aim 5 to 12° further inwards, by the least that allows the usual length, with the entry moved out so they still cross the middle of the pedicle. The entry slides on a flat plane, not over the real bone surface</td><td>Assumption, chosen to clear the side wall of the body</td></tr>
+<tr><td class="name">Daily loads</td><td>100 to 900 N along the spine plus a flexion moment, scaled by weight</td><td>Chosen; implant loads on standing were 270 to 300 N and more than doubled in flexion [6]</td></tr>
+<tr><td class="name">Working limits and pass marks</td><td>Titanium rod and screw 500 MPa; pass marks shown beside each check</td><td>Assumption</td></tr>
+<tr><td class="name">CT import</td><td>Vertebral size, spacing, alignment and pedicles are measured from the segmented surfaces. A collapse is judged against the neighbouring levels. The sacrum and any missing levels are generic, scaled to fit</td><td>Checked on a synthetic spine of known size and on one public patient CT with an expert outline (VerSe 2019, case 264) [15]. Segmentation by a tool such as TotalSegmentator [14]</td></tr>
+<tr><td class="name">Canal clearance</td><td>Falls with restored height and angle; less if the fracture is B2 or C</td><td>Rule of thumb, not mechanics</td></tr>
+</tbody></table></div>
+<h3>How it compares with published work</h3>
+<p>In a calf-spine study, screws in the fractured body made short constructs about as stiff as long ones, 68% more stable than short constructs without them [7]. This model shows the same direction but a much smaller gain. Six human cadaver spines with an L1 burst fracture gave a different answer: screws at the fractured level did not significantly improve either short or long constructs [25]. The true benefit is therefore uncertain.</p>
+<p><b>Short constructs look too good here.</b> In three human cadaver studies of an L1 burst, fixing one level above and one below left more motion than the intact spine [26], did not restore intact stability [25], or did not reduce motion significantly except in one direction [27]. With the first study's set-up this model gives only 28% of intact flexion and extension. Changing the stiffness values within reason does not close the gap. The likely reasons are screws loosening and slack in the injured tissues, which are not modelled. For burst fractures fixed one above and one below without front support, the motion check therefore always shows at least a caution.</p>
+<p><b>Screw loads are closer.</b> With elderly bone and a badly broken body, each upper screw carries 1.3 Nm at 5 Nm of flexion, against 1.2 to 1.7 Nm measured in one study, and 2.0 Nm at 7.5 Nm, against 2.7 Nm in another whose screws could not be fully inserted [26].</p>
+<h3>Checked against other software</h3>
+<p>The same spine was rebuilt in CalculiX 2.23, an independent finite element program, with solid titanium rods: 7 constructs under 5 loads. Motion, peak rod stress and screw bending agreed within 0.5% in all 35 runs. A separate solution that allows for large rotations changed the corrected angle by up to 0.4° and settling by up to 0.1°. So the equations are solved correctly. That does not prove the assumed stiffness of bone and ligament is right.</p>
+<p>In 400 runs with five assumed values made up to 1.5 times too high or too low, fixing one above and one below always gave more motion and more screw bending than two and two. The verdict for the starting plan stayed Borderline in 86% of runs and became At risk in the rest.</p>
+<p>Clinical evidence on length is mixed. A 2017 meta-analysis of 9 trials found no significant difference between short and long constructs [8]. A 2025 meta-analysis of 17 studies found better final Cobb angle and fewer implant failures with long constructs, at the cost of more bleeding and operating time [9]. Pooled failure after short fixation was 14%, and rose with load sharing scores above 7 [10].</p>
+<p>Not modelled: ribs, muscles, bone healing, fatigue over time, infection, facet contact, or neurological recovery.</p>
+<h3>References</h3><ol class="refs">
+<li>Yamamoto I, et al. Three-dimensional movements of the whole lumbar spine and lumbosacral joint. Spine 1989;14:1256–60. <a href="https://doi.org/10.1097/00007632-198911000-00020">doi</a></li>
+<li>Zindrick MR, et al. Analysis of the morphometric characteristics of the thoracic and lumbar pedicles. Spine 1987;12:160–6. <a href="https://doi.org/10.1097/00007632-198703000-00012">doi</a></li>
+<li>Bernhardt M, Bridwell KH. Segmental analysis of the sagittal plane alignment of the normal thoracic and lumbar spines. Spine 1989;14:717–21. <a href="https://doi.org/10.1097/00007632-198907000-00012">doi</a></li>
+<li>Denis F. The three column spine and its significance in the classification of acute thoracolumbar spinal injuries. Spine 1983;8:817–31. <a href="https://doi.org/10.1097/00007632-198311000-00003">doi</a></li>
+<li>Takigawa T, et al. Comparative biomechanical analysis of an improved novel pedicle screw with sheath and bone cement. J Spinal Disord Tech 2007;20:462–7. <a href="https://doi.org/10.1097/bsd.0b013e318030d2d6">doi</a></li>
+<li>Rohlmann A, et al. Loads on a telemeterized vertebral body replacement measured in two patients. Spine 2008;33:1170–9. <a href="https://doi.org/10.1097/BRS.0b013e3181722d52">doi</a></li>
+<li>Bolesta MJ, et al. Pedicle screw instrumentation of thoracolumbar burst fractures. Int J Spine Surg 2012;6:200–5. <a href="https://doi.org/10.1016/j.ijsp.2012.09.002">doi</a></li>
+<li>Aly TA. Short segment versus long segment pedicle screws fixation in management of thoracolumbar burst fractures: meta-analysis. Asian Spine J 2017;11:150–60. <a href="https://doi.org/10.4184/asj.2017.11.1.150">doi</a></li>
+<li>Yu D, et al. Efficacy and safety of posterior short-segment versus long-segment pedicle screws fixation. Medicine 2025;104:e42699. <a href="https://doi.org/10.1097/MD.0000000000042699">doi</a></li>
+<li>Javadnia P, et al. Predictors of failure in posterior short segment instrumentation for thoracolumbar burst fractures. J Orthop Surg Res 2025;20:736. <a href="https://doi.org/10.1186/s13018-025-06149-5">doi</a></li>
+<li>Vaccaro AR, et al. AOSpine thoracolumbar spine injury classification system. Spine 2013;38:2028–37. <a href="https://doi.org/10.1097/BRS.0b013e3182a8a381">doi</a></li>
+<li>Vaccaro AR, et al. A new classification of thoracolumbar injuries (TLICS). Spine 2005;30:2325–33. <a href="https://doi.org/10.1097/01.brs.0000182986.43345.cb">doi</a></li>
+<li>McCormack T, et al. The load sharing classification of spine fractures. Spine 1994;19:1741–4. <a href="https://doi.org/10.1097/00007632-199408000-00014">doi</a></li>
+<li>Wasserthal J, et al. TotalSegmentator: robust segmentation of 104 anatomic structures in CT images. Radiol Artif Intell 2023;5:e230024. <a href="https://doi.org/10.1148/ryai.230024">doi</a></li>
+<li>Löffler MT, et al. A vertebral segmentation dataset with fracture grading. Radiol Artif Intell 2020;2:e190138. <a href="https://doi.org/10.1148/ryai.2020190138">doi</a></li>
+<li>Negrini S, et al. 2016 SOSORT guidelines: orthopaedic and rehabilitation treatment of idiopathic scoliosis during growth. Scoliosis Spinal Disord 2018;13:3. <a href="https://doi.org/10.1186/s13013-017-0145-8">doi</a></li>
+<li>Keynan O, et al. Radiographic measurement parameters in thoracolumbar fractures: a systematic review and consensus statement of the Spine Trauma Study Group. Spine 2006;31:E156–65. <a href="https://doi.org/10.1097/01.brs.0000201261.94907.0d">doi</a></li>
+<li>Panjabi MM, et al. Three-dimensional movements of the upper cervical spine. Spine 1988;13:726–30. <a href="https://doi.org/10.1097/00007632-198807000-00003">doi</a></li>
+<li>Panjabi MM, et al. Mechanical properties of the human cervical spine as shown by three-dimensional load-displacement curves. Spine 2001;26:2692–700. <a href="https://doi.org/10.1097/00007632-200112150-00012">doi</a></li>
+<li>Panjabi MM, et al. Cervical human vertebrae: quantitative three-dimensional anatomy of the middle and lower regions. Spine 1991;16:861–9. <a href="https://doi.org/10.1097/00007632-199108000-00001">doi</a></li>
+<li>Panjabi MM, et al. Thoracic human vertebrae: quantitative three-dimensional anatomy. Spine 1991;16:888–901. <a href="https://doi.org/10.1097/00007632-199108000-00006">doi</a></li>
+<li>Ebraheim NA, et al. Safe lateral-mass screw lengths in the Roy-Camille and Magerl techniques. Spine 1998;23:1739–42. <a href="https://doi.org/10.1097/00007632-199808150-00006">doi</a></li>
+<li>Ebraheim NA, et al. An anatomic study of the thickness of the occipital bone. Spine 1996;21:1725–9. <a href="https://doi.org/10.1097/00007632-199608010-00002">doi</a></li>
+<li>Vaccaro AR, et al. The subaxial cervical spine injury classification system. Spine 2007;32:2365–74. <a href="https://doi.org/10.1097/BRS.0b013e3181557b92">doi</a></li>
+<li>McDonnell M, et al. Biomechanical analysis of pedicle screw fixation for thoracolumbar burst fractures. Orthopedics 2016;39:e514–8. <a href="https://doi.org/10.3928/01477447-20160427-09">doi</a></li>
+<li>Zhao C, et al. Trans-endplate pedicle pillar system in unstable spinal burst fractures: design, technique, and mechanical evaluation. PLoS One 2015;10:e0139592. <a href="https://doi.org/10.1371/journal.pone.0139592">doi</a></li>
+<li>Grossbach AJ, et al. Vertebroplasty plus short segment pedicle screw fixation in a burst fracture model in cadaveric spines. J Clin Neurosci 2015;22:883–8. <a href="https://doi.org/10.1016/j.jocn.2014.11.031">doi</a></li>
+</ol></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="model.js"></script><script src="anatomy.js"></script><script src="measure.js"></script><script src="slicer-script.js"></script><script src="app.js"></script>
+</body></html>
