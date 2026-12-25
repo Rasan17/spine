@@ -416,7 +416,7 @@ function ui(){
  const sc=res.score;$('scores').innerHTML=`<tr><td>${sc.name}</td><td>${sc.morph} + ${sc.plc} + ${sc.ne}</td><td><b>${sc.tlics}</b></td><td>${sc.advice}</td></tr>`+(sc.lsc?`<tr><td>Load sharing</td><td>${sc.lsc.join(' + ')}</td><td><b>${sc.ls}</b></td><td>${sc.ls>=7?'short posterior fixation alone at risk':'posterior fixation reasonable'}</td></tr>`:'');
  $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any;return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.any?r.span:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.any?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.any?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
 }
-const VERSION='1.2.2',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
+const VERSION='1.2.3',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
 {const e=$('top0'),fit=()=>document.documentElement.style.setProperty('--head',e.offsetHeight+'px');new ResizeObserver(fit).observe(e);fit();}
 function summary(){const r=res,K=r.k,F=st.frac;return `Spine fixation studio, version ${VERSION}: virtual plan
 ${NOTICE}
