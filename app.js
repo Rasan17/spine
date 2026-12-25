@@ -90,11 +90,15 @@ function buildRange(){ // everything that depends on which levels are shown
  });
  cord=new T.Mesh(sleeve(L.length*3,18),M.cord);cord.frustumCulled=false;root.add(cord);softKey='';
 }
-// vertebral arteries and nerve roots: short tubes that ride with their own vertebra
+// nerve roots ride with their own vertebra; each vertebral artery is one vessel, laid again through every vertebra so that it follows shifts and tilts without a break
 const softG=new T.Group();let softKey='';M.art=mat(0xc8322b,{roughness:.45});M.nerve=mat(0xe8b93a,{roughness:.5});root.add(softG);
 function placeSoft(B){const k=L.map(v=>v.n+(v.mesh?'c':'')).join()+!!st.high+!!ct;if(k!==softKey){softKey=k;softG.children.slice().forEach(m=>{m.geometry.dispose();softG.remove(m);});
-  L.forEach((v,i)=>{const n=S.nroot(i);for(const [q,r,w] of [[S.artery(i,st.high),S.VA_R,'va'],[n&&n.pts,n&&n.r,'nr']])if(q)for(const sg of [1,-1]){const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(q.map(p=>new T.Vector3(sg*p[0],p[1],p[2]))),14,r,10,false),w==='va'?M.art:M.nerve);m.matrixAutoUpdate=false;m.userData={li:i,w};softG.add(m);}});}
- for(const m of softG.children){m.matrix.copy(m4(S.mid(B,m.userData.li)));m.visible=view[m.userData.w]&&!bare();}}
+  L.forEach((v,i)=>{const n=S.nroot(i);if(n)for(const sg of [1,-1]){const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(n.pts.map(p=>new T.Vector3(sg*p[0],p[1],p[2]))),14,n.r,10,false),M.nerve);m.matrixAutoUpdate=false;m.userData={li:i,w:'nr'};softG.add(m);}});
+  for(const sg of [1,-1]){const m=new T.Mesh(new T.BufferGeometry(),M.art);m.userData={sg,w:'va'};softG.add(m);}}
+ for(const m of softG.children){m.visible=view[m.userData.w]&&!bare();if(m.userData.w==='nr')m.matrix.copy(m4(S.mid(B,m.userData.li)));else{const c=arteryLine(B,m.userData.sg);m.geometry.dispose();m.geometry=c.length>1?new T.TubeGeometry(new T.CatmullRomCurve3(c),c.length*7,S.VA_R,12,false):new T.BufferGeometry();}}}
+// the path of each vertebra, joined halfway between the end of one and the start of the next
+function arteryLine(B,sg){const o=[];let end=null;L.forEach((v,i)=>{let q=S.artery(i,st.high);if(!q)return;if(q.length===2){const x=t=>V.add(V.mul(q[0],1-t),V.mul(q[1],t));q=[q[0],x(.28),x(.72),q[1]];}
+  const w=q.map(p=>v3(at(S.mid(B,i),[sg*p[0],p[1],p[2]])));if(end)o.push(end.lerp(w[0],.5));else o.push(w[0]);o.push(...w.slice(1,-1));end=w[w.length-1];});if(end)o.push(end);return o;}
 // the pelvis moves as one with the sacrum, and only shows with it
 function placePelvis(B){const on=view.pelvis&&IX.S1===0;if(on&&!pelvis){const p=Anatomy.pelvis();pelvis=new T.Group();pelvis.matrixAutoUpdate=false;for(const m of p.bones)pelvis.add(new T.Mesh(geoOf(m),M.bone));for(const m of [p.disc,...p.joints])pelvis.add(new T.Mesh(geoOf(m),M.disc));root.add(pelvis);}
  if(pelvis){pelvis.visible=on;if(on)pelvis.matrix.copy(m4(S.mid(B,0)));
@@ -495,7 +499,7 @@ function ui(){
  const sc=res.score;$('scores').innerHTML=`<tr><td>${sc.name}</td><td>${sc.morph} + ${sc.plc} + ${sc.ne}</td><td><b>${sc.tlics}</b></td><td>${sc.advice}</td></tr>`+(sc.lsc?`<tr><td>Load sharing</td><td>${sc.lsc.join(' + ')}</td><td><b>${sc.ls}</b></td><td>${sc.ls>=7?'short posterior fixation alone at risk':'posterior fixation reasonable'}</td></tr>`:'');
  $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any&&c.support===st.support&&c.plate===!!(res.front&&res.front.plate);return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.screws.length?r.span:r.front&&r.front.plate?r.front.hi-r.front.lo:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.screws.length?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.screws.length?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
 }
-const VERSION='1.6',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
+const VERSION='1.6.1',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
 {const e=$('top0'),fit=()=>document.documentElement.style.setProperty('--head',e.offsetHeight+'px');new ResizeObserver(fit).observe(e);fit();}
 const pc3=o=>[o.fe,o.lat,o.ax].map(x=>Math.round(x)).join(' / ');
 function summary(){const r=res,K=r.k,F=st.frac;if(na()){const t=TY(),m=st.mv;return `Spine fixation studio, version ${VERSION}: virtual plan

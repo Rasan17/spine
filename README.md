@@ -1,6 +1,6 @@
 # Spine fixation studio
 
-Version 1.6, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
+Version 1.6.1, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
 
 **Open the app: https://rasan17.github.io/spine/**
 
