@@ -171,7 +171,8 @@ function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B
  if(implants){const heads={};for(const side of 'LR'){const ids=L.map(v=>v.n+side).filter(id=>st.screws[id]);heads[side]=ids;if(ids.length<2)continue;
    const P=ids.map(id=>v3(headAt(B,id))),e=(a,b)=>a.clone().add(a.clone().sub(b).normalize().multiplyScalar(9)),cv=new T.CatmullRomCurve3([e(P[0],P[1]),...P,e(P[P.length-1],P[P.length-2])],false,'centripetal'),N=P.length+1;
    for(let i=0;i<N;i++){const sg=[];for(let j=0;j<=8;j++)sg.push(cv.getPoint((i+j/8)/N));const seg=i>0&&i<N-1?res.rodSeg.find(r=>r.side===side&&r.lo===IX[ids[i-1].slice(0,-1)]):null;
-    const mt=heatMats[Math.round((view.heat&&seg?Math.min(1.05,seg.use):0)*20)];rods.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sg),8,st.rodD/2,10,true),mt));}}
+    const mt=heatMats[Math.round((view.heat&&seg?Math.min(1.05,seg.use):0)*20)];rods.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sg),8,st.rodD/2,10,false),mt));
+    for(const q of i===0?[sg[0]]:i===N-1?[sg[8]]:[]){const m=new T.Mesh(new T.SphereGeometry(st.rodD/2,10,8),mt);m.position.copy(q);rods.add(m);}}}
   if(st.cross){const both=L.map(v=>v.n).filter(n=>st.screws[n+'L']&&st.screws[n+'R']).map(n=>IX[n]),pk=[both.filter(l=>l<f).pop(),both.filter(l=>l>f)[0]];
    for(const l of pk)if(l!==undefined){const a=v3(headAt(B,L[l].n+'L')),b=v3(headAt(B,L[l].n+'R')),d=new T.Vector3(...V.mv(S.mid(B,l).R,[0,9,-2]));crossG.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(a.add(d),b.add(d)),2,2.4,8,false),M.ti));}}}
  // Cobb lines
