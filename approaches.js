@@ -4,7 +4,7 @@
 'use strict';
 const ROUTE={none:'Without surgery',front:'From the front',back:'From the back',both:'Front and back (360°)'};
 const RANK=['Usually avoided','Alternative','Often used'];
-const VA='Vertebral artery close to the screw. Check it on CT angiography; this model does not show it.';
+const VA='Vertebral artery close to the screw. Check it on CT angiography; the path shown here is generic.';
 /* draw: lv = screws at named levels and their type; rel = [levels above, levels below, screws in the broken level];
    t = screw type wherever the level has it; sup = disc cage or body replacement; plate; ex = special implants; nodraw = why it is not drawn */
 const A={

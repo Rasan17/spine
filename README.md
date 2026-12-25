@@ -1,6 +1,6 @@
 # Spine fixation studio
 
-Version 1.5, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
+Version 1.6, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
 
 **Open the app: https://rasan17.github.io/spine/**
 
@@ -28,6 +28,7 @@ When the version changes, update index.html, `VERSION` in app.js, CITATION.cff a
 | test-fractures.js | `node test-fractures.js` solves every type at every level and checks that types without an analysis give no result |
 | test-front.js | `node test-front.js` compares the front plate, cages, front-and-back fixation and transfacet screws with published cadaver tests |
 | test-screws.js | `node test-screws.js` checks core, thread, taper and head settings, and that the usual screw is unchanged |
+| test-safety.js | `node test-safety.js` checks artery and root distances, loosening, endplates and C1 to C2 motion |
 | test-approaches.js | `node test-approaches.js` draws every approach for every fracture at every level, and checks that the special implants stay in bone |
 | test-model.js | `node test-model.js` prints every fracture type against every construct |
 
@@ -64,7 +65,7 @@ The Surgery tab lists established options for each fracture: from the front, fro
 | C7 | Pedicle, lateral mass, laminar, transfacet to T1 |
 | T1 to S1 | Pedicle |
 
-Front plate and cages are calculated from C3 to L5. Peg screws, the C1 bar and the pelvic screws are only drawn. The vertebral artery is not in the model.
+Front plate and cages are calculated from C3 to L5. Peg screws, the C1 bar and the pelvic screws are only drawn. The vertebral arteries and nerve roots follow average paths, not a patient’s.
 
 ## Screw properties
 
@@ -77,6 +78,17 @@ Front plate and cages are calculated from C3 to L5. Peg screws, the C1 bar and t
 | Head: fixed angle, polyaxial, uniplanar | All screws or each screw | Yes: stiffness |
 
 Evidence and checks are in `verification/SCREWS.md`.
+
+## Safety and longer-term checks
+
+| Part | What the app gives | What it does not give |
+|---|---|---|
+| Vertebral artery, C1 to C7, and nerve roots, C4 to L5 | Distance from each screw, with an example of a high-riding artery at C2 | A patient's own anatomy |
+| Screw loosening, T1 to L5 | Load as a share of the load that loosened screws in tests, and a what-if with every screw loose | Time to loosening |
+| Endplate under a cage | Load as a share of the breaking load | How far the cage sinks |
+| C1 to C2 motion, peg type II and transverse ligament tears | Motion left, against normal | A stability verdict |
+
+Evidence and checks are in `verification/SAFETY.md`.
 
 ## Colours of the rods and screws
 

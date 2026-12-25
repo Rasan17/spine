@@ -1,7 +1,7 @@
 // Every approach for every fracture at every level can be drawn; screws grade A; special implants stay in bone; results only where promised
 globalThis.window=globalThis;const S=require('./model.js');require('./anatomy.js');require('./approaches.js');const A=Approaches,fs=require('fs');let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('FAIL',m);}};
 S.setRange('C0','S1');for(let i=0;i<S.L.length;i++)S.solids[S.L[i].n]=Anatomy.whole(i);
-const nrefs=(fs.readFileSync('index.html','utf8').split('<ol class="refs">')[1].split('</ol>')[0].match(/<li>/g)||[]).length;ok(nrefs===78,'78 references, found '+nrefs);
+const nrefs=(fs.readFileSync('index.html','utf8').split('<ol class="refs">')[1].split('</ol>')[0].match(/<li>/g)||[]).length;ok(nrefs===93,'93 references, found '+nrefs);
 for(const k in A.A){const a=A.A[k];ok(a.name&&a.desc&&a.when&&a.avoid&&a.refs.length&&A.ROUTE[a.route],k+' complete');for(const r of a.refs)ok(r>=1&&r<=nrefs,k+' ref '+r);}
 for(const l of S.NAMES)for(const t of Object.values((S.TECH||{})[l]||{}))for(const r of t.ref)ok(r>=1&&r<=nrefs,l+' '+t.label+' ref '+r);
 const used=new Set(),grades={};let calc=0,drawn=0;
