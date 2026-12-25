@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this model, please cite it and state the version."
 title: "Spine fixation studio"
 type: software
-version: "1.6.1"
+version: "1.6.2"
 date-released: 2026-12-25
 authors:
   - given-names: Ganesalingam

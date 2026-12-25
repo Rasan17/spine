@@ -172,6 +172,28 @@ function placePieces(){const H=m4(res.home),mo=res.move;for(const m of frags)m.m
  const own=id=>mo[id]||mo.self,e=(m,p)=>v3(at(res.home,S.shift(m,p))),a=w==='chip'?e(own('chip'),[12,-1,-1]):e(own('L'),[12.6,-1,-1]),b=e(own('rest'),[-12.6,-1,-1]),peg=v3(at(res.home,[0,-1,-4.6])),tube=(q,m)=>talG.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(q),20,1.5,8,false),m));
  if(w!=='torn'){const c=a.clone().add(b).multiplyScalar(.5);c.z=peg.z;tube([a,c,b],M.lig);}else for(const q of [a,b]){const c=q.clone().lerp(peg,.45),t=q.clone().lerp(peg,.62);c.z-=1.5;t.z-=4;tube([q,c,t],M.torn);}}
 
+// ---------- the rod goes behind the bone at levels without a screw. Drawing only: the calculation keeps a straight rod between heads ----------
+const ROD_GAP=.8,backs=new WeakMap();
+// how far back (z) the centre of a rod must lie to clear this bone, on a 1 mm grid of x and y
+function backOf(geo,R){let c=backs.get(geo);if(c&&c.R===R)return c;const a=geo.attributes.position,ix=geo.index,m=new Map(),put=(x,y,z)=>{for(let i=Math.ceil(x-R);i<=x+R;i++)for(let j=Math.ceil(y-R);j<=y+R;j++){const d=R*R-(x-i)**2-(y-j)**2;if(d<0)continue;const k=i*1000+j,w=z-Math.sqrt(d),o=m.get(k);if(o===undefined||w<o)m.set(k,w);}};
+ if(a){const n=ix?ix.count:a.count,g=i=>{const k=ix?ix.getX(i):i;return [a.getX(k),a.getY(k),a.getZ(k)];};for(let i=0;i<n;i+=3){const p=[g(i),g(i+1),g(i+2)];for(const q of p)put(...q);put(...[0,1,2].map(k=>(p[0][k]+p[1][k]+p[2][k])/3));}}
+ c={R,m};backs.set(geo,c);return c;}
+// how much further back a point of the rod has to go at level li, 0 when it is clear
+function rodPush(li,p,R){let w=0;for(const m of li===IX[st.level]?[archMesh,...(na()||L[li].mesh?frags:[])]:[bones[li]]){if(!m)continue;const q=p.clone().applyMatrix4(new T.Matrix4().copy(m.matrix).invert()),z=backOf(m.geometry,R).m.get(Math.round(q.x)*1000+Math.round(q.y));if(z!==undefined)w=Math.max(w,q.z-z);}return w;}
+// H: heads from bottom to top as {p, li, k}. Returns the same with extra points where the rod has to pass behind bone: it lies like a taut string over the bones between two heads
+function rodPath(B,H){const R=st.rodD/2+ROD_GAP,top=L.length-1,line=(Q,a,b)=>new T.CatmullRomCurve3([a,...Q.map(q=>q.p),b],false,'centripetal'),behind=(l,p,w)=>p.clone().add(v3(V.mv(S.mid(B,l).R,[0,0,-w])));
+ // the free end past the last head, moved back if it would meet the next bone
+ const e=(h,g,l)=>{const d=h.p.clone().sub(g.p).normalize().multiplyScalar(9);let p=h.p.clone().add(d);if(l<0||l>top)return p;for(let n=0;n<3;n++){let w=0;for(const x of [.5,.75,1])w=Math.max(w,rodPush(l,h.p.clone().lerp(p,x),R)/x);if(w<.1)break;p=behind(l,p,w);}return p;};
+ const a=e(H[0],H[1],H[0].li<0?-1:H[0].li-1),b=e(H[H.length-1],H[H.length-2],H[H.length-1].li+1),base=line(H,a,b),N=H.length+1,Q=[H[0]];
+ for(let i=1;i<H.length;i++){const h=H[i],g=H[i-1],n=Math.max(4,Math.round(g.p.distanceTo(h.p)/4)),lv=[];for(let l=g.li+1;l<h.li;l++)lv.push(l);
+  if(lv.length){const p0=[],need=[],own=[];for(let j=0;j<=n;j++){const p=base.getPoint((i+j/n)/N);p0.push(p);need.push(0);own.push(lv.reduce((m,l)=>Math.abs(S.mid(B,l).p[1]-p.y)<Math.abs(S.mid(B,m).p[1]-p.y)?l:m));}
+   let d=need.slice();const push=p=>Math.max(...lv.map(l=>rodPush(l,p,R)));
+   for(let r=0;r<4;r++){let more=0;for(let j=1;j<n;j++){let w=0;for(const x of [-.33,0,.33]){const k=x<0?j-1:j+1,p=behind(own[j],p0[j],d[j]).lerp(behind(own[k],p0[k],d[k]),Math.abs(x));w=Math.max(w,push(p));}if(w>.1){need[j]=d[j]+w;more=1;}}
+    if(!more)break;d=need.slice();for(let s=0;s<60;s++)for(let j=1;j<n;j++)d[j]=Math.max(need[j],(d[j-1]+d[j+1])/2);}
+   if(d.some(x=>x>0))for(let j=1;j<n;j++)Q.push({p:behind(own[j],p0[j],d[j]),k:g.k});}
+  Q.push(h);}
+ return {Q,cv:line(Q,a,b)};}
+
 // ---------- place everything for one set of body positions ----------
 let shown=null;
 function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B.find(b=>b.kind==='frag'), main=S.mid(B,f), inj=opt.injury;
@@ -215,8 +237,8 @@ function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B
  $('key').hidden=!(view.heat&&implants&&!na()&&res.screws.length);$('keysel').hidden=!sel;
  rods.children.slice().forEach(c=>{c.geometry.dispose();rods.remove(c);});crossG.children.slice().forEach(c=>{c.geometry.dispose();crossG.remove(c);});
  if(implants){const heads={};for(const side of 'LR'){let ids=L.map(v=>v.n+side).filter(id=>st.screws[id]);heads[side]=ids;if(!S.rodded(st,side))continue;const add=(res.extras||[]).filter(e=>e.rod&&e.side===side);if(ids.length+add.length<2)continue;
-   const P=[...add.map(e=>v3(at(S.mid(B,IX[st.level]),V.add(e.entry,V.mul(e.dir,-11))))),...ids.map(id=>v3(headAt(B,id)))];ids=[...add.map(()=>'pelvis'),...ids];const e=(a,b)=>a.clone().add(a.clone().sub(b).normalize().multiplyScalar(9)),cv=new T.CatmullRomCurve3([e(P[0],P[1]),...P,e(P[P.length-1],P[P.length-2])],false,'centripetal'),N=P.length+1;
-   for(let i=0;i<N;i++){const sg=[];for(let j=0;j<=8;j++)sg.push(cv.getPoint((i+j/8)/N));const seg=i>0&&i<N-1?res.rodSeg.find(r=>r.side===side&&r.lo===IX[ids[i-1].slice(0,-1)]):null;
+   const P=[...add.map(e=>v3(at(S.mid(B,IX[st.level]),V.add(e.entry,V.mul(e.dir,-11))))),...ids.map(id=>v3(headAt(B,id)))];ids=[...add.map(()=>'pelvis'),...ids];const {Q,cv}=rodPath(B,P.map((p,k)=>({p,k,li:ids[k]==='pelvis'?-1:IX[ids[k].slice(0,-1)]}))),N=Q.length+1;
+   for(let i=0;i<N;i++){const sg=[];for(let j=0;j<=8;j++)sg.push(cv.getPoint((i+j/8)/N));const seg=i>0&&i<N-1?res.rodSeg.find(r=>r.side===side&&r.lo===IX[ids[Q[i-1].k].slice(0,-1)]):null;
     const mt=heatMats[Math.round((view.heat&&seg?Math.min(1.05,seg.use):0)*20)];rods.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sg),8,st.rodD/2,10,false),mt));
     for(const q of i===0?[sg[0]]:i===N-1?[sg[8]]:[]){const m=new T.Mesh(new T.SphereGeometry(st.rodD/2,10,8),mt);m.position.copy(q);rods.add(m);}}}
   if(st.cross){const both=L.map(v=>v.n).filter(n=>st.screws[n+'L']&&st.screws[n+'R']).map(n=>IX[n]),pk=[both.filter(l=>l<f).pop(),both.filter(l=>l>f)[0]];
@@ -499,7 +521,7 @@ function ui(){
  const sc=res.score;$('scores').innerHTML=`<tr><td>${sc.name}</td><td>${sc.morph} + ${sc.plc} + ${sc.ne}</td><td><b>${sc.tlics}</b></td><td>${sc.advice}</td></tr>`+(sc.lsc?`<tr><td>Load sharing</td><td>${sc.lsc.join(' + ')}</td><td><b>${sc.ls}</b></td><td>${sc.ls>=7?'short posterior fixation alone at risk':'posterior fixation reasonable'}</td></tr>`:'');
  $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any&&c.support===st.support&&c.plate===!!(res.front&&res.front.plate);return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.screws.length?r.span:r.front&&r.front.plate?r.front.hi-r.front.lo:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.screws.length?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.screws.length?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
 }
-const VERSION='1.6.1',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
+const VERSION='1.6.2',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
 {const e=$('top0'),fit=()=>document.documentElement.style.setProperty('--head',e.offsetHeight+'px');new ResizeObserver(fit).observe(e);fit();}
 const pc3=o=>[o.fe,o.lat,o.ax].map(x=>Math.round(x)).join(' / ');
 function summary(){const r=res,K=r.k,F=st.frac;if(na()){const t=TY(),m=st.mv;return `Spine fixation studio, version ${VERSION}: virtual plan
@@ -577,7 +599,7 @@ function refresh(){if(moved())applyRange();retype();if(na()&&(view.stage==='load
  if(sel&&!st.screws[sel])sel=null;buildFracture();syncScrews();ui();axSync();if(ct)ctUI($('ctMsg').textContent);go(true);save();}
 
 function start(d){try{load(JSON.parse(localStorage.getItem(KEY)));}catch(e){}load(d);
- setTimeout(()=>{S.setRange(st.top,st.bot);buildStatic();buildRange();looks();size();refresh();camera(lastCam);$('wait').remove();requestAnimationFrame(frame);window.studio={get st(){return st;},get res(){return res;},get ct(){return ct;},readCT,view,cam};},30);}
+ setTimeout(()=>{S.setRange(st.top,st.bot);buildStatic();buildRange();looks();size();refresh();camera(lastCam);$('wait').remove();requestAnimationFrame(frame);window.studio={get st(){return st;},get res(){return res;},get ct(){return ct;},readCT,view,cam,rods,bones,get broken(){return [archMesh,...frags];}};},30);}
 self.claude?.hot?.snapshot?.(()=>ct?{}:({st,view,pin}));
 if(self.claude?.hot?.ready)self.claude.hot.ready(d=>start(d||{}));else start(self.claude?.hot?.data);
 }
