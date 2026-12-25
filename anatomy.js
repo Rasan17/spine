@@ -95,18 +95,24 @@ const box=(li,a)=>{const v=L[li],b=v.d/2;if(v.n==='S1')return [[-58,-98,-62],[58
 const archOf=li=>L[li].reg==='c'?neckArch(li):arch(li);
 // size of the drawing grid in mm: finer for small bones
 const grain=li=>{const n=L[li].n;return n==='S1'?2.4:n==='C0'?2:L[li].reg==='c'?.95:1.45;};
-const whole=(li,s=grain(li))=>{const n=L[li].n,q=box(li,true);let f;if(n==='S1')f=sacrum();else if(n==='C0')f=occiput();else if(n==='C1')f=atlas();else{const a=archOf(li),b=body(li),k=L[li].reg==='c'?1.5:3;f=(x,y,z)=>smin(a(x,y,z),b(x,y,z),k);}return net(f,q[0],q[1],s);};
+const fieldOf=li=>{const n=L[li].n;let f;if(n==='S1')f=sacrum();else if(n==='C0')f=occiput();else if(n==='C1')f=atlas();else{const a=archOf(li),b=body(li),k=L[li].reg==='c'?1.5:3;f=(x,y,z)=>smin(a(x,y,z),b(x,y,z),k);}return f;};
+const whole=(li,s=grain(li))=>{const q=box(li,true);return net(fieldOf(li),q[0],q[1],s);};
 // open: laminectomy, takes the laminae and spinous process away between the facets
-const archOnly=(li,open,s=grain(li))=>{const g=archOf(li),q=box(li,true),b=L[li].d/2,w=L[li].cw,a=open?(x,y,z)=>smax(g(x,y,z),-Math.max(Math.abs(x)-w,z+b+7),1):g;return net((x,y,z)=>smax(a(x,y,z),z+b-(L[li].reg==='c'?5:3),1),q[0],q[1],s);};
+// chance: a break running level through the pedicles, laminae and spinous process
+const archOnly=(li,open,s=grain(li),chance)=>{const g0=archOf(li),lv=L[li].h*.18,k=L[li].reg==='c'?.12:.32,half=L[li].reg==='c'?.55:.9,g=chance?(x,y,z)=>smax(g0(x,y,z),half-Math.abs(y-lv-k*(z+L[li].d/2)-.6*Math.sin(x*.7+z*.4)),.3):g0,q=box(li,true),b=L[li].d/2,w=L[li].cw,a=open?(x,y,z)=>smax(g(x,y,z),-Math.max(Math.abs(x)-w,z+b+7),1):g;return net((x,y,z)=>smax(a(x,y,z),z+b-(L[li].reg==='c'?5:3),1),q[0],q[1],s);};
 // fracture patterns: seeds in unit body coordinates; r marks the fragment pushed into the canal
 const UP=[[-.7,.5,.35],[.7,.5,.35],[0,.55,.95],[.05,.5,0],[0,.55,-.95,1]];
 const SEEDS={A1:[[0,-.3,-.3],[0,.75,.95]],A2:[[.1,0,.55],[-.1,0,-.55]],A3:[[0,-.75,0],[0,-.6,-.8],...UP],
  A4:[[-.6,-.6,.35],[.65,-.55,.3],[0,-.6,-.75],[0,-.65,.9],...UP],B1:[[0,.45,0],[0,-.45,0]],B3:[[0,0,0]]};
-SEEDS.B2=SEEDS.A4;SEEDS.C=SEEDS.A3;
+SEEDS.B2=SEEDS.A4;SEEDS.B2M=SEEDS.B1;SEEDS.B2L=SEEDS.B3;SEEDS.C=SEEDS.A3;
 function pieces(li,type,s){const v=L[li],jag=v.reg==='c'?.5:1,bd=body(li),q=box(li,false),S=SEEDS[type],W=S.map(p=>[p[0]*v.w/2,p[1]*v.h/2,p[2]*v.d/2]);
  return S.map((p,i)=>({seed:p,retro:!!p[3],...net((x,y,z)=>{const nx=x+1.1*jag*Math.sin(y*.9+z*.5),ny=y+1.0*jag*Math.sin(x*.7+z*.6),nz=z+1.1*jag*Math.sin(x*.6-y*.8);
   let m=1e9;const o=Math.hypot(nx-W[i][0],ny-W[i][1],nz-W[i][2]);for(let k=0;k<W.length;k++)if(k!==i)m=Math.min(m,Math.hypot(nx-W[k][0],ny-W[k][1],nz-W[k][2]));
   return smax(bd(x,y,z),(o-m)/2+.25,.8);},q[0],q[1],s)})).filter(p=>p.idx.length);}
+// a bone broken along given lines. list = pieces in order of priority, each with a function that is negative on its own side; what is left becomes 'rest'
+function split(li,list,s=grain(li)*.8){const n=L[li].n,f=fieldOf(li),q=box(li,true),big=n==='S1',jag=big?1.1:.45,gap=big?.7:.3,w=big?.35:.9;
+ return [...list,{id:'rest',g:()=>-1e3}].map((p,i,all)=>({id:p.id,...net((x,y,z)=>{const b=f(x,y,z);if(b>4)return b;const X=x+jag*Math.sin(y*w+z*w*.6),Y=y+jag*Math.sin(x*w*.8+z*w*.7),Z=z+jag*Math.sin(x*w*.7-y*w*.9);
+  let g=p.g(X,Y,Z);for(let k=0;k<i;k++)g=Math.max(g,-all[k].g(X,Y,Z));return Math.max(b,g+gap);},q[0],q[1],s)})).filter(p=>p.idx.length);}
 // distance to a flat triangle, for the thin wing of the ilium
 function tri(a,b,c){const s=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],d=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],x=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];
  const E=[s(b,a),s(c,b),s(a,c)],V=[a,b,c],n=x(E[0],s(c,a)),N=E.map(e=>x(e,n)),nn=d(n,n),ee=E.map(e=>d(e,e));
@@ -148,5 +154,5 @@ function pelvis(){const t=38*Math.PI/180,c=Math.cos(t),s=Math.sin(t),turn=m=>{fo
  return {bones:[turn(l),turn(r),net((x,y,z)=>smin(cap(x,y,z,[0,-90,-33],[0,-104,-27],5,[1.5,1,1]),cap(x,y,z,[0,-104,-27],[0,-119,-16],3.6,[1.3,1,1]),3),[-14,-128,-44],[14,-80,-6],1.5)],
   joints:(()=>{const a=net((x,y,z)=>smax(Math.abs(si(x,y,z))-1.25,Math.max(ear(y,z)+1.5,-40-z),1),[30,-60,-52],[62,6,-4],1.1),b={pos:Float32Array.from(a.pos,(v,i)=>i%3?v:-v),idx:a.idx.slice()};for(let i=0;i<b.idx.length;i+=3){const k=b.idx[i+1];b.idx[i+1]=b.idx[i+2];b.idx[i+2]=k;}return [a,b];})(),
   disc:turn(net((x,y,z)=>smax(cap(x,y,z,[0,-117,71],[0,-141,64],8.5),Math.abs(x)-3.8,1),[-7,-154,50],[7,-104,84],1.4))};}
-root.Anatomy={whole,archOnly,pieces,spine,pelvis};
+root.Anatomy={whole,split,archOnly,pieces,spine,pelvis};
 })(window);

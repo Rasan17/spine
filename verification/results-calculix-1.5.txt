@@ -1,0 +1,56 @@
+
+C5 A4, body cage and front plate
+  flex   motion studio   6.6373 ccx   6.6186   +0.28% | peak rod or plate stress    65.8    66.0 MPa   -0.25% | peak screw moment   0.00   0.00 Nm        -
+  ext    motion studio   3.5567 ccx   3.5549   +0.05% | peak rod or plate stress    22.4    22.5 MPa   -0.41% | peak screw moment   0.00   0.00 Nm        -
+  lat    motion studio   4.0182 ccx   4.0140   +0.11% | peak rod or plate stress    30.3    30.3 MPa   -0.14% | peak screw moment   0.00   0.00 Nm        -
+  ax     motion studio   3.8206 ccx   3.7662   +1.44% | peak rod or plate stress     3.5     3.5 MPa   +1.19% | peak screw moment   0.00   0.00 Nm        -
+  daily  motion studio   0.7260 ccx   0.7231   +0.41% | peak rod or plate stress    11.0    11.1 MPa   -0.25% | peak screw moment   0.00   0.00 Nm        -
+
+C5 A4, body cage, plate and rods
+  flex   motion studio   0.4647 ccx   0.4644   +0.08% | peak rod or plate stress    33.7    33.8 MPa   -0.10% | peak screw moment   0.09   0.09 Nm   +0.26%
+  ext    motion studio   0.8394 ccx   0.8390   +0.05% | peak rod or plate stress    34.6    34.7 MPa   -0.13% | peak screw moment   0.12   0.12 Nm   +0.17%
+  lat    motion studio   0.8010 ccx   0.7987   +0.29% | peak rod or plate stress    76.2    76.1 MPa   +0.03% | peak screw moment   0.05   0.05 Nm   +0.92%
+  ax     motion studio   1.4167 ccx   1.4095   +0.51% | peak rod or plate stress    47.9    47.7 MPa   +0.40% | peak screw moment   0.23   0.23 Nm   +0.60%
+  daily  motion studio   0.1894 ccx   0.1895   -0.07% | peak rod or plate stress    12.0    12.0 MPa   -0.11% | peak screw moment   0.01   0.01 Nm   -0.43%
+
+C6 B2 ligamentous, disc cage and plate
+  flex   motion studio  13.0282 ccx  13.0088   +0.15% | peak rod or plate stress    70.8    70.9 MPa   -0.22% | peak screw moment   0.00   0.00 Nm        -
+  ext    motion studio   9.3293 ccx   9.3276   +0.02% | peak rod or plate stress    24.5    24.6 MPa   -0.41% | peak screw moment   0.00   0.00 Nm        -
+  lat    motion studio   8.8575 ccx   8.8524   +0.06% | peak rod or plate stress    34.5    34.5 MPa   +0.02% | peak screw moment   0.00   0.00 Nm        -
+  ax     motion studio   8.2080 ccx   8.1399   +0.84% | peak rod or plate stress     4.3     4.2 MPa   +1.62% | peak screw moment   0.00   0.00 Nm        -
+  daily  motion studio   0.9812 ccx   0.9841   -0.30% | peak rod or plate stress    11.3    11.3 MPa   -0.22% | peak screw moment   0.00   0.00 Nm        -
+
+C6 B2 ligamentous, disc cage, plate and rods
+  flex   motion studio   0.8883 ccx   0.8882   +0.00% | peak rod or plate stress    38.0    38.0 MPa   -0.06% | peak screw moment   0.17   0.17 Nm   +0.05%
+  ext    motion studio   1.1240 ccx   1.1239   +0.00% | peak rod or plate stress    39.5    39.5 MPa   -0.05% | peak screw moment   0.15   0.15 Nm   +0.05%
+  lat    motion studio   0.8922 ccx   0.8910   +0.13% | peak rod or plate stress    67.3    67.4 MPa   -0.06% | peak screw moment   0.11   0.11 Nm   +0.25%
+  ax     motion studio   2.0649 ccx   2.0615   +0.16% | peak rod or plate stress    68.0    67.9 MPa   +0.12% | peak screw moment   0.30   0.30 Nm   +0.21%
+  daily  motion studio   0.7338 ccx   0.7339   -0.01% | peak rod or plate stress    37.8    37.8 MPa   -0.04% | peak screw moment   0.12   0.12 Nm   -0.04%
+
+C6 B2 ligamentous, transfacet screws
+  flex   motion studio   1.9728 ccx   1.9728   -0.00% | peak rod or plate stress     0.0     0.0 MPa        - | peak screw moment   0.31   0.31 Nm   -0.00%
+  ext    motion studio   1.9622 ccx   1.9622   +0.00% | peak rod or plate stress     0.0     0.0 MPa        - | peak screw moment   0.31   0.31 Nm   +0.00%
+  lat    motion studio   1.3189 ccx   1.3189   +0.00% | peak rod or plate stress     0.0     0.0 MPa        - | peak screw moment   0.16   0.16 Nm   -0.00%
+  ax     motion studio   1.5062 ccx   1.5062   +0.00% | peak rod or plate stress     0.0     0.0 MPa        - | peak screw moment   0.06   0.06 Nm   -0.00%
+  daily  motion studio   1.6281 ccx   1.6281   +0.00% | peak rod or plate stress     0.0     0.0 MPa        - | peak screw moment   0.30   0.30 Nm   +0.00%
+
+L1 A4, body cage and side plate
+  flex   motion studio   5.3222 ccx   5.3211   +0.02% | peak rod or plate stress    30.8    30.8 MPa   -0.10% | peak screw moment   0.00   0.00 Nm        -
+  ext    motion studio   5.1352 ccx   5.1346   +0.01% | peak rod or plate stress    25.5    25.5 MPa   -0.09% | peak screw moment   0.00   0.00 Nm        -
+  lat    motion studio   2.5912 ccx   2.5908   +0.02% | peak rod or plate stress    17.1    17.1 MPa   -0.16% | peak screw moment   0.00   0.00 Nm        -
+  ax     motion studio   3.1922 ccx   3.1926   -0.02% | peak rod or plate stress    13.0    13.0 MPa   -0.13% | peak screw moment   0.00   0.00 Nm        -
+  daily  motion studio   2.5471 ccx   2.5461   +0.04% | peak rod or plate stress    19.8    19.8 MPa   -0.12% | peak screw moment   0.00   0.00 Nm        -
+
+L1 A4, body cage, plate and rods
+  flex   motion studio   0.5297 ccx   0.5297   +0.00% | peak rod or plate stress    12.9    12.9 MPa   -0.08% | peak screw moment   0.69   0.69 Nm   +0.05%
+  ext    motion studio   1.1600 ccx   1.1599   +0.01% | peak rod or plate stress    27.1    27.1 MPa   -0.05% | peak screw moment   1.26   1.26 Nm   -0.00%
+  lat    motion studio   1.2913 ccx   1.2905   +0.06% | peak rod or plate stress    76.9    76.9 MPa   -0.04% | peak screw moment   0.82   0.82 Nm   +0.09%
+  ax     motion studio   1.4394 ccx   1.4395   -0.01% | peak rod or plate stress    74.8    74.7 MPa   +0.06% | peak screw moment   1.17   1.17 Nm   +0.01%
+  daily  motion studio   0.1724 ccx   0.1723   +0.05% | peak rod or plate stress    27.3    27.3 MPa   -0.13% | peak screw moment   0.20   0.20 Nm   +0.46%
+
+L1 A4, 2+2, thin core, mixed heads
+  flex   motion studio   1.1247 ccx   1.1239   +0.07% | peak rod or plate stress    65.9    66.1 MPa   -0.17% | peak screw moment   0.80   0.80 Nm   -0.19%
+  ext    motion studio   1.1173 ccx   1.1165   +0.07% | peak rod or plate stress    64.7    64.8 MPa   -0.17% | peak screw moment   0.80   0.80 Nm   -0.19%
+  lat    motion studio   0.5971 ccx   0.5969   +0.02% | peak rod or plate stress    96.1    96.1 MPa   -0.03% | peak screw moment   0.63   0.63 Nm   +0.04%
+  ax     motion studio   1.8415 ccx   1.8410   +0.03% | peak rod or plate stress    52.6    52.6 MPa   +0.01% | peak screw moment   1.19   1.19 Nm   -0.04%
+  daily  motion studio   3.5285 ccx   3.5249   +0.10% | peak rod or plate stress   205.1   205.5 MPa   -0.21% | peak screw moment   0.86   0.86 Nm   -0.10%

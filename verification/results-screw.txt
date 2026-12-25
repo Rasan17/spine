@@ -1,0 +1,9 @@
+1 Nm end moment, titanium 110 GPa. App: stress = M / (pi x core^3 / 32), stiffness from the core alone
+
+screw                            app core  CalculiX equal core  stiffness vs app   app stress  CalculiX highest (thread root)
+plain rod, core 4.2                4.20     4.20 mm              +0.0%           137.5       122.6 MPa  x0.89
+usual, core 4.2, pitch 2.6         4.20     4.35 mm             +15.5%           137.5       136.8 MPa  x0.99
+thin core 3.6, pitch 2.6           3.60     3.77 mm             +20.6%           218.3       222.4 MPa  x1.02
+thick core 5.0, pitch 2.6          5.00     5.12 mm              +9.6%            81.5        77.2 MPa  x0.95
+core 4.2, pitch 1.5                4.20     4.33 mm             +12.7%           137.5       133.1 MPa  x0.97
+neck, 3.5, core 2.45, pitch 2      2.45     2.55 mm             +17.7%           692.6       690.5 MPa  x1.00

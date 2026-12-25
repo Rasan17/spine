@@ -1,6 +1,6 @@
 # Spine fixation studio
 
-Version 1.2.3, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
+Version 1.5, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
 
 **Open the app: https://rasan17.github.io/spine/**
 
@@ -16,6 +16,8 @@ When the version changes, update index.html, `VERSION` in app.js, CITATION.cff a
 |---|---|
 | index.html | Page, styles, methods and references |
 | model.js | Biomechanics: stiffness, fracture, rods, screws, scores, checks |
+| fractures.js | Fractures that are drawn and classified but not calculated: C1, C2, sacrum, A0 and facet types, with the reason and published guidance |
+| approaches.js | Established ways to treat each fracture, with when, when not, references and what to draw |
 | anatomy.js | Procedural vertebra and fracture-fragment shapes |
 | app.js | 3D view and controls |
 | measure.js | Reads the CT export or STL files and measures each vertebra |
@@ -23,6 +25,10 @@ When the version changes, update index.html, `VERSION` in app.js, CITATION.cff a
 | slicer-script.js | Copy of that script for the page; rebuild with `python3 build-script.py` |
 | test-import.js | `node test-import.js` imports a synthetic spine of known shape and compares |
 | test-regions.js | `node test-regions.js` checks default screws at every level and solves each example region |
+| test-fractures.js | `node test-fractures.js` solves every type at every level and checks that types without an analysis give no result |
+| test-front.js | `node test-front.js` compares the front plate, cages, front-and-back fixation and transfacet screws with published cadaver tests |
+| test-screws.js | `node test-screws.js` checks core, thread, taper and head settings, and that the usual screw is unchanged |
+| test-approaches.js | `node test-approaches.js` draws every approach for every fracture at every level, and checks that the special implants stay in bone |
 | test-model.js | `node test-model.js` prints every fracture type against every construct |
 
 You can also open index.html in a browser (needs internet for three.js and the font).
@@ -33,6 +39,44 @@ Levels are in `ALL` in model.js; `setRange(top, bottom)` fills `L` with the chos
 The CSV needs the `downloads` capability when the page runs as an artifact. Opened as a file or from a local server it uses an ordinary download.
 
 `verification/` holds the checks against CalculiX and published cadaver tests, with their results.
+
+## Which fractures are calculated
+
+| Level | Calculated | Drawn and classified only, no stability result |
+|---|---|---|
+| C1 | None | Gehweiler (Jefferson) 1 to 5, transverse ligament tear, C1 on C2 dislocation |
+| C2 | None | Peg I, IIA, IIB, IIC, III; hangman's I, II, IIa, III, atypical; body of C2 |
+| C3 to C7 | AO A1 to A4, B1, B2 (three patterns), B3, C | AO A0, F1 to F4 |
+| T1 to L5 | AO A1 to A4, B1, B2 (three patterns), B3, C | AO A0 |
+| Sacrum | None | AO sacral A1 to A3, B1 to B3, C0 to C3 |
+
+The app gives the reason beside each fracture it cannot assess. Fractures of the occipital condyles are not included.
+
+## Approaches and screw types
+
+The Surgery tab lists established options for each fracture: from the front, from behind, both, or without surgery. The labels Often used, Alternative and Usually avoided are this app's reading of the cited sources, not a guideline.
+
+| Level | Screw types |
+|---|---|
+| C1 | Lateral mass, through the arch |
+| C2 | Pedicle, pars, laminar, transarticular C1–2 |
+| C3 to C6 | Lateral mass, pedicle, transfacet |
+| C7 | Pedicle, lateral mass, laminar, transfacet to T1 |
+| T1 to S1 | Pedicle |
+
+Front plate and cages are calculated from C3 to L5. Peg screws, the C1 bar and the pelvic screws are only drawn. The vertebral artery is not in the model.
+
+## Screw properties
+
+| Property | Can be set for | Changes the results |
+|---|---|---|
+| Length, outer diameter | Each screw | Yes: hold and bending |
+| Inner (core) diameter | Each screw, 50 to 85% of the outer diameter | Yes: bending, stiffness, and an estimate of hold |
+| Core shape, cylindrical or tapered | Each screw | Yes: bending. No credit for hold |
+| Thread spacing (pitch) | Each screw | No, drawn only. Published pull-out tests disagree |
+| Head: fixed angle, polyaxial, uniplanar | All screws or each screw | Yes: stiffness |
+
+Evidence and checks are in `verification/SCREWS.md`.
 
 ## Colours of the rods and screws
 

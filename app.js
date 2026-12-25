@@ -7,7 +7,8 @@ let ct=null; // imported CT anatomy: {M: measurements, fit, level}. Held in memo
 // the starting plan is worked out on its own region, whichever one is showing
 function fresh(){const [a,b]=S.range();if(a==='T6'&&b==='S1')return S.initial();S.setRange('T6','S1');const p=S.initial();S.setRange(a,b);return p;}
 let st=fresh(), view={stage:'red',bone:100,cut:false,ghost:false,cord:true,lig:true,pelvis:true,heat:true,ang:true,names:true,hw:false}, sel=null, undo=[], redo=[], res=null, table=null, pin=null; // pin: a finished plan kept for comparison
-const good=s=>s&&S.NAMES.includes(s.level)&&S.TYPES[s.type]&&s.frac&&s.screws&&S.ROD[s.rod]&&S.LOADS[s.load]&&S.NEURO[s.neuro];
+const TY=()=>S.typeOf(st.type), na=()=>!!TY().na; // na: a fracture that is drawn but not calculated
+const good=s=>s&&S.NAMES.includes(s.level)&&S.typesAt(s.level).includes(s.type)&&s.frac&&s.screws&&S.ROD[s.rod]&&S.LOADS[s.load]&&S.NEURO[s.neuro];
 const load=d=>{if(d&&good(d.st)){st={...fresh(),...d.st};if(!S.breakable(st.top,st.bot).includes(st.level)){st.top='T6';st.bot='S1';if(!S.breakable('T6','S1').includes(st.level))st=fresh();}view={...view,...d.view};pin=d.pin&&d.pin.st&&Array.isArray(d.pin.facts)&&Array.isArray(d.pin.rows)&&good(JSON.parse(d.pin.st))?d.pin:null;}};
 const snap=()=>JSON.stringify(st);
 const save=()=>{if(ct)return;try{localStorage.setItem(KEY,JSON.stringify({st,view,pin}));}catch(e){}};
@@ -26,7 +27,7 @@ const rim=new T.DirectionalLight(0xffffff,.35);rim.position.set(320,-60,-200);sc
 const cutPlane=new T.Plane(new T.Vector3(1,0,0),0);
 const mat=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.62,metalness:0,side:T.DoubleSide,...o});
 let pelvis=null; // hip bones and symphysis, made the first time the sacrum is shown
-const M={bone:mat(0xe9dcc0),frac:mat(0xe58a63),disc:mat(0x9fc3c6,{roughness:.4}),cord:mat(0xf2cf63,{roughness:.45}),lig:mat(0xd8d2b4,{roughness:.8}),torn:mat(0xe4502e),
+const M={bone:mat(0xe9dcc0),frac:mat(0xe58a63),part:mat(0xc9503a),disc:mat(0x9fc3c6,{roughness:.4}),cord:mat(0xf2cf63,{roughness:.45}),lig:mat(0xd8d2b4,{roughness:.8}),torn:mat(0xe4502e),
  ti:new T.MeshStandardMaterial({color:0xaeb9c4,metalness:.75,roughness:.32,emissive:0x1b2126}),sel:new T.MeshStandardMaterial({color:0x4fd8cf,metalness:.4,roughness:.35,emissive:0x0c4a46}),
  rod:new T.MeshStandardMaterial({vertexColors:false,metalness:.45,roughness:.35}),ghost:new T.MeshBasicMaterial({color:0x9ff0e6,transparent:true,opacity:.13,depthWrite:false}),
  mark:new T.MeshBasicMaterial({color:0x4fd8cf,transparent:true,opacity:.85,depthTest:false}),line:new T.LineBasicMaterial({color:0xffffff,depthTest:false,transparent:true})};
@@ -35,7 +36,7 @@ const FRC=new T.Color(0xe08050).convertSRGBToLinear(), BONE=M.bone.color.clone()
 const root=new T.Group();scene.add(root);
 const geoOf=m=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(m.pos,3));g.setIndex(m.idx);g.computeVertexNormals();return g;};
 const generic=[];
-const bones=[], ghosts=[], discs=[], ligs=[], marks=[], screwObj={}; let archMesh=null, frags=[], fracKey='', rods=new T.Group(), crossG=new T.Group(), cageG=new T.Group(), lines, tags=[], cord;
+const bones=[], ghosts=[], discs=[], ligs=[], marks=[], screwObj={}; let archMesh=null, frags=[], talG=new T.Group(), fracKey='', rods=new T.Group(), crossG=new T.Group(), cageG=new T.Group(), lines, tags=[], cord;
 const m4=b=>new T.Matrix4().set(b.R[0],b.R[1],b.R[2],b.p[0],b.R[3],b.R[4],b.R[5],b.p[1],b.R[6],b.R[7],b.R[8],b.p[2],0,0,0,1);
 const at=(b,q)=>V.add(b.p,V.mv(b.R,q));
 const v3=a=>new T.Vector3(a[0],a[1],a[2]);
@@ -70,7 +71,7 @@ function write(m,text,big,ink='#fff'){if(m.userData.text===text+ink)return;m.use
  m.material.map.dispose();m.material.map.needsUpdate=true;const h=big?9:7;m.scale.set(h*c.width/68,h,1);}
 // the angle is a side-view measurement: show it only when the spine is seen more or less from the side
 function draw(){cam.updateMatrixWorld();const e=cam.matrixWorld.elements;if(Math.abs(e[8])>.1)cutPlane.normal.x=e[8]>0?-1:1; // the midline cut takes away the half nearest the viewer
- const on=view.ang&&Math.abs(e[8])>.5,right=e[2]>0;for(const m of [...lines,...tags])m.visible=on;for(const m of tags)m.center.set(right?0:1,.5);placeNames(e,on&&!right);ren.render(scene,cam);}
+ const on=view.ang&&!na()&&Math.abs(e[8])>.5,right=e[2]>0;for(const m of [...lines,...tags])m.visible=on;for(const m of tags)m.center.set(right?0:1,.5);placeNames(e,on&&!right);ren.render(scene,cam);}
 
 // a name beside every vertebra, on the side of the screen away from the angle labels
 const names=[];
@@ -91,9 +92,11 @@ function buildRange(){ // everything that depends on which levels are shown
 }
 // the pelvis moves as one with the sacrum, and only shows with it
 function placePelvis(B){const on=view.pelvis&&IX.S1===0;if(on&&!pelvis){const p=Anatomy.pelvis();pelvis=new T.Group();pelvis.matrixAutoUpdate=false;for(const m of p.bones)pelvis.add(new T.Mesh(geoOf(m),M.bone));for(const m of [p.disc,...p.joints])pelvis.add(new T.Mesh(geoOf(m),M.disc));root.add(pelvis);}
- if(pelvis){pelvis.visible=on;if(on)pelvis.matrix.copy(m4(S.mid(B,0)));}}
+ if(pelvis){pelvis.visible=on;if(on)pelvis.matrix.copy(m4(S.mid(B,0)));
+  // a broken sacrum can take a hip bone, its joint or the coccyx with it. Order: left hip, right hip, coccyx, symphysis, left joint, right joint
+  const mo=na()&&st.level==='S1'?res.move:{};['hipL','hipR','coc','sym','hipL','hipR'].forEach((k,i)=>{const c=pelvis.children[i];if(i<2)c.material=na()&&st.level==='S1'?M.clear:M.bone;c.matrixAutoUpdate=false;c.matrix.copy(mo[k]?moveM(mo[k]):new T.Matrix4());});}}
 function buildStatic(){
- root.add(rods);root.add(crossG);root.add(cageG);root.add(slab);
+ root.add(talG);root.add(rods);root.add(crossG);root.add(cageG);root.add(exG);root.add(slab);
  // angle lines: thin dashes, so they are not mistaken for implants
  const dash=new T.CylinderGeometry(.32,.32,.036,6),dm=new T.MeshBasicMaterial({color:0xffffff,depthTest:false,transparent:true,opacity:.9});
  lines=[0,1].map(()=>{const q=new T.Group();for(let n=0;n<17;n++){const m=new T.Mesh(dash,dm);m.position.y=(n+.3)/16.6-.5;m.renderOrder=9;q.add(m);}root.add(q);return q;});
@@ -102,32 +105,63 @@ function buildStatic(){
 function dress(){ // give each level its CT surface, or the generic shape
  L.forEach((v,i)=>{for(const m of [bones[i],ghosts[i]])if(m.userData.own){m.geometry.dispose();m.userData.own=false;}
   bones[i].geometry=ghosts[i].geometry=generic[i];v.plates=v.mesh?[1,-1].map(q=>plate(v.rest||v.mesh.pos,v.mesh.idx,v,q)):null;v.faces=[1,-1].map(q=>face(v,q));if(v.mesh){const g=geoOf(v.mesh);bones[i].geometry=g;const h=v.rest?geoOf({pos:v.rest,idx:v.mesh.idx}):g;ghosts[i].geometry=h;bones[i].userData.own=true;ghosts[i].userData.own=true;}});fracKey='';}
-function buildFracture(){const f=IX[st.level],own=L[f].mesh,k=st.level+(own?'ct':st.type+(opened()?'open':''));if(k===fracKey)return;fracKey=k;
+function buildFracture(){const f=IX[st.level],own=L[f].mesh,k=st.level+(own?'ct':st.type+(opened()?'open':'')+(na()&&st.mv.bl?'both':''));if(k===fracKey)return;fracKey=k;
  frags.forEach(m=>{root.remove(m);m.geometry.dispose();});if(archMesh){root.remove(archMesh);archMesh.geometry.dispose();}
  if(own){archMesh=new T.Mesh(new T.BufferGeometry(),M.frac);root.add(archMesh);const rest=L[f].rest||own.pos,m=new T.Mesh(geoOf({pos:new Float32Array(rest),idx:own.idx}),M.frac);m.userData={rest:new Float32Array(rest),seed:[0,0,0],retro:false,soft:true};m.frustumCulled=false;root.add(m);frags=[m];return;}
- archMesh=new T.Mesh(geoOf(Anatomy.archOnly(f,opened())),M.frac);archMesh.matrixAutoUpdate=false;root.add(archMesh);
+ if(na()){archMesh=new T.Mesh(new T.BufferGeometry(),M.frac);root.add(archMesh);const t=TY(),list=t.cut?t.cut(L[f],st.mv.bl):[];
+  frags=(list.length?Anatomy.split(f,list):[{id:'rest',...Anatomy.whole(f)}]).map(p=>{const m=new T.Mesh(geoOf(p),p.id==='rest'?M.frac:M.part);m.userData={id:p.id};m.matrixAutoUpdate=false;root.add(m);return m;});return;}
+ archMesh=new T.Mesh(geoOf(Anatomy.archOnly(f,opened(),undefined,['B1'].includes(st.type))),M.frac);archMesh.matrixAutoUpdate=false;root.add(archMesh);
  frags=Anatomy.pieces(f,st.type,S.neck(f)?.75:1.25).map(p=>{const m=new T.Mesh(geoOf(p),M.frac);m.userData={rest:p.pos.slice(),seed:p.seed,retro:p.retro};m.frustumCulled=false;root.add(m);return m;});}
 
 // screws: threaded shank and tulip head
-function screwMesh(s,k){const g=new T.Group(),hd=new T.Group(),r=s.dia/2,pts=[],n=Math.floor(s.len/2.6);pts.push(new T.Vector2(0,s.len));for(let i=n;i>0;i--){const y=i*s.len/n-1.3,t=Math.min(1,(s.len-y)/7+.35);pts.push(new T.Vector2(r*.7*t,y+1.1),new T.Vector2(r*t,y),new T.Vector2(r*.7*t,y-.5));}pts.push(new T.Vector2(r*.75,-5*k));hd.scale.setScalar(k);g.add(hd);
+function screwMesh(s,k,plain,hk='mono'){const g=new T.Group(),hd=new T.Group(),r=s.dia/2,pts=[],pt=S.pitchOf(s),n=Math.max(2,Math.floor(s.len/pt)),cr=y=>S.coreAt(s,y)/2;pts.push(new T.Vector2(0,s.len));for(let i=n;i>0;i--){const y=i*s.len/n-pt/2,t=Math.min(1,(s.len-y)/7+.35),c=cr(y);pts.push(new T.Vector2(c*t,y+pt*.42),new T.Vector2(r*t,y),new T.Vector2(c*t,y-pt*.19));}pts.push(new T.Vector2(Math.max(cr(0),r*.75),-5*k));hd.scale.setScalar(k);if(plain){const q=new T.Mesh(new T.SphereGeometry(r*1.75,16,10),M.ti);q.scale.y=.7;q.position.y=-1;g.add(q);}else g.add(hd);
  g.add(new T.Mesh(new T.LatheGeometry(pts,14),M.ti));
  const c=new T.Mesh(new T.CylinderGeometry(6,5,5,20),M.ti);c.position.y=-6;hd.add(c);
  for(const q of [-1,1]){const w=new T.Mesh(new T.BoxGeometry(3,11,9),M.ti);w.position.set(q*4.6,-11,0);hd.add(w);}
+ if(!plain&&hk!=='mono'){const j=new T.Mesh(new T.SphereGeometry(4.6,18,12),M.ti);if(hk==='uni')j.scale.set(1,1,.55);j.position.y=-2.6;hd.add(j);} // the ball under a moving head
  const n2=new T.Mesh(new T.CylinderGeometry(3.4,3.4,3,6),M.ti);n2.position.y=-14.5;hd.add(n2);
  if(s.cem){const b=new T.Mesh(new T.SphereGeometry(7,14,10),mat(0xf4f4ef,{transparent:true,opacity:.75}));b.position.y=s.len-6;b.scale.set(1,1.3,1);g.add(b);}
  return g;}
-function syncScrews(){for(const id in screwObj)if(!st.screws[id]||screwObj[id].k!==JSON.stringify(st.screws[id])){root.remove(screwObj[id].g);delete screwObj[id];}
- for(const id in st.screws)if(!screwObj[id]){const s=st.screws[id],g=screwMesh(s,S.size(IX[id.slice(0,-1)]));g.matrixAutoUpdate=false;g.traverse(o=>o.userData.screw=id);screwObj[id]={g,k:JSON.stringify(s)};root.add(g);}}
+const scKey=id=>JSON.stringify(st.screws[id])+rodless(id)+S.headOf(st,st.screws[id]);
+function syncScrews(){for(const id in screwObj)if(!st.screws[id]||screwObj[id].k!==scKey(id)){root.remove(screwObj[id].g);delete screwObj[id];}
+ for(const id in st.screws)if(!screwObj[id]){const s=st.screws[id],g=screwMesh(s,S.size(IX[id.slice(0,-1)]),rodless(id),S.headOf(st,s));g.matrixAutoUpdate=false;g.traverse(o=>o.userData.screw=id);screwObj[id]={g,k:scKey(id)};root.add(g);}}
+// a screw that needs no rod: every screw on its side crosses a joint, or it closes a break on its own
+function rodless(id){return !S.rodded(st,id.slice(-1))||Object.keys(st.screws).filter(k=>k.slice(-1)===id.slice(-1)).length<2&&!(st.ex||[]).length;}
 const headAt=(B,id)=>{const li=IX[id.slice(0,-1)],side=id.slice(-1),g=S.screwGeom(li,side,st.screws[id]),b=S.mid(B,li);return at(b,V.add(g.head,V.mul(g.dir,-4*S.size(li))));};
 const heat=u=>{const c=new T.Color(),a=[[0,0x9fb0bb],[.5,0xb9c36a],[.8,0xf0a52b],[1.05,0xe4502e]];u=Math.min(1.05,u);for(let i=1;i<a.length;i++)if(u<=a[i][0]){return c.setHex(a[i-1][1]).lerp(new T.Color(a[i][1]),(u-a[i-1][0])/(a[i][0]-a[i-1][0]));}return c.setHex(a[3][1]);};
 
 // corpectomy cage: a ribbed titanium cylinder between the two neighbouring endplates, in place of the broken body and its discs
-const caged=()=>st.support==='cage'&&view.stage!=='pre',opened=()=>st.lami&&view.stage!=='pre';
+const caged=()=>!na()&&st.support==='cage'&&view.stage!=='pre',opened=()=>!na()&&st.lami&&view.stage!=='pre';
+M.peek=mat(0xd9c9a3,{roughness:.5});M.peek.color.convertSRGBToLinear();const exG=new T.Group();
 M.glass=mat(0xe58a63,{transparent:true,opacity:.25,depthWrite:false});M.glass.color.convertSRGBToLinear();
-function placeCage(B,f){cageG.children.slice().forEach(c=>{c.geometry.dispose();cageG.remove(c);});if(!caged())return;
+// see-through bone, for a skull or hip bones that would hide the break
+M.clear=mat(0xe9e4d6,{transparent:true,opacity:.22,depthWrite:false});M.clear.color.convertSRGBToLinear();
+// special implants, the disc cage and the front plate
+function placeFront(B){exG.children.slice().forEach(o=>{o.traverse(c=>c.geometry&&c.geometry.dispose());exG.remove(o);});if(view.stage==='pre')return;
+ const F=res.front,bar=(a,b,r)=>{const m=new T.Mesh(new T.TubeGeometry(new T.LineCurve3(a,b),2,r,10,false),M.ti);exG.add(m);return m;};
+ const along=(m,o,d)=>{m.position.copy(o);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());exG.add(m);};
+ if(F&&F.kind==='disc'){const u=L[F.joint],l=L[F.joint-1],top=S.mid(B,F.joint),fr=F.joint-1===IX[st.level]&&!na()?B.find(b=>b.kind==='frag'):null,low=S.mid(B,F.joint-1),a=v3(fr?at(fr,[0,-.6,0]):at(low,[0,l.h/2-.6,0])),b=v3(at(top,[0,.6-u.h/2,0])),H=Math.max(2.5,a.distanceTo(b)),k=.36,x=new T.Mesh(new T.CylinderGeometry(1,1,H,28),M.peek);
+  x.position.copy(a).add(b).multiplyScalar(.5);x.quaternion.copy(quat(top.R));x.scale.set(u.w*k,1,u.d*k);exG.add(x);
+  for(const s of [-1,1]){const y=new T.Mesh(new T.BoxGeometry(1,H*1.04,1),M.ti);y.position.copy(x.position).add(new T.Vector3(...V.mv(top.R,[s*u.w*.2,0,u.d*.2])));y.quaternion.copy(x.quaternion);exG.add(y);}}
+ if(F&&F.plate){const E=[F.lo,F.hi].map(li=>{const q=S.plateEnd(li,F.style),b=S.mid(B,li);return {q,b,p:v3(at(b,q.p)),ax:new T.Vector3(...V.mv(b.R,q.ax)),ex:new T.Vector3(...V.mv(b.R,q.ex))};}),up=E[1].p.clone().sub(E[0].p),n=up.length(),q=E[0].q,y=up.clone().normalize(),x=E[0].ex.clone().addScaledVector(y,-E[0].ex.dot(y)).normalize(),z=new T.Vector3().crossVectors(x,y);
+  const w=q.b/2,c=Math.min(3,w*.4),h=n/2+(F.style==='front'?5:8),sh=new T.Shape();sh.moveTo(-w+c,-h);sh.lineTo(w-c,-h);sh.quadraticCurveTo(w,-h,w,-h+c);sh.lineTo(w,h-c);sh.quadraticCurveTo(w,h,w-c,h);sh.lineTo(-w+c,h);sh.quadraticCurveTo(-w,h,-w,h-c);sh.lineTo(-w,-h+c);sh.quadraticCurveTo(-w,-h,-w+c,-h);
+  if(n>24){const g=new T.Path();const gw=w*.45,gh=n/2-6;g.moveTo(-gw,-gh);g.lineTo(-gw,gh);g.lineTo(gw,gh);g.lineTo(gw,-gh);g.closePath();sh.holes.push(g);} // window over the graft
+  const m=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:q.t,bevelEnabled:false,curveSegments:6}),M.ti);m.position.copy(E[0].p).add(E[1].p).multiplyScalar(.5);m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));exG.add(m);
+  for(const e of E)for(const s of [-1,1])along(screwMesh({dia:e.q.dia,len:e.q.len},1,true),e.p.clone().addScaledVector(e.ex,s*e.q.e).addScaledVector(e.ax,-q.t*.6),e.ax.clone().addScaledVector(e.ex,-s*.1));}
+ for(const e of res.extras||[]){const b=S.mid(B,IX[st.level]),R=d=>new T.Vector3(...V.mv(b.R,d));along(screwMesh({dia:e.dia,len:e.len},e.rod?1:.6,!e.rod),v3(at(b,e.entry)),R(e.dir));}
+ if((st.ex||[]).includes('c1bar')&&st.screws.C1L&&st.screws.C1R){const a=v3(headAt(B,'C1L')),b=v3(headAt(B,'C1R')),c=S.mid(B,IX.C1),m=v3(at(c,[0,0,-35]));exG.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([a,m,b]),24,1.75,10,false),M.ti));}}
+function placeCage(B,f){placeFront(B);cageG.children.slice().forEach(c=>{c.geometry.dispose();cageG.remove(c);});if(!caged())return;
  const lo=L[f-1],up=L[f+1],v=L[f],m=S.mid(B,f),a=v3(lo?at(S.mid(B,f-1),[0,lo.h/2-1,0]):at(m,[0,-v.h/2,0])),b=v3(up?at(S.mid(B,f+1),[0,1-up.h/2,0]):at(m,[0,v.h/2,0])),H=a.distanceTo(b),r=Math.min(v.w,v.d)*.3,p=[[0,0],[r*1.12,0],[r*1.12,2.5]],n=Math.max(2,Math.round((H-5)/3.2));
  for(let i=0;i<n;i++){const y=2.5+(H-5)*i/n,d=(H-5)/n;p.push([r*.82,y+d*.1],[r*.82,y+d*.4],[r,y+d*.55],[r,y+d*.9]);}p.push([r*1.12,H-2.5],[r*1.12,H],[0,H]);
  const c=new T.Mesh(new T.LatheGeometry(p.map(q=>new T.Vector2(q[0],q[1])),28),M.ti);c.position.copy(a);c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());cageG.add(c);}
+
+// a movement given in the frame of the broken vertebra, as a matrix
+const moveM=m=>{const R=S.turnOf(m),p=S.shift(m,[0,0,0]);return m4({R,p});};
+function placePieces(){const H=m4(res.home),mo=res.move;for(const m of frags)m.matrix.copy(H).multiply(moveM(mo[m.userData.id]||mo.self));
+ // the transverse ligament, behind the peg: whole, torn through, or pulled off with a piece of bone
+ talG.children.slice().forEach(c=>{c.geometry.dispose();talG.remove(c);});const w=TY().tal;if(!w||!view.lig)return;
+ const own=id=>mo[id]||mo.self,e=(m,p)=>v3(at(res.home,S.shift(m,p))),a=w==='chip'?e(own('chip'),[12,-1,-1]):e(own('L'),[12.6,-1,-1]),b=e(own('rest'),[-12.6,-1,-1]),peg=v3(at(res.home,[0,-1,-4.6])),tube=(q,m)=>talG.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(q),20,1.5,8,false),m));
+ if(w!=='torn'){const c=a.clone().add(b).multiplyScalar(.5);c.z=peg.z;tube([a,c,b],M.lig);}else for(const q of [a,b]){const c=q.clone().lerp(peg,.45),t=q.clone().lerp(peg,.62);c.z-=1.5;t.z-=4;tube([q,c,t],M.torn);}}
 
 // ---------- place everything for one set of body positions ----------
 let shown=null;
@@ -137,8 +171,8 @@ function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B
    const z=v3(V.mv(b.R,g.dir)),qn=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),z);m.matrix.compose(v3(at(b,V.add(g.entry,V.mul(g.dir,-3)))),qn,new T.Vector3(1,1,1).multiplyScalar(m.userData.k));}
  });
  // fractured vertebra
- buildFracture();archMesh.matrix.copy(m4(main));const h=L[f].h,spread=[0,.5,2.4,4.6][st.frac.app]*(opt.reduced?.55:1)*(S.neck(f)?.55:1),canal=opt.canal/100*(S.neck(f)?14:16.5);
- for(const m of frags){const a=m.geometry.attributes.position.array,r=m.userData.rest,sd=m.userData.seed,n=Math.hypot(sd[0],sd[2])||1,k=frags.length<2||Math.hypot(sd[0],sd[2])<.12?0:spread*(m.userData.retro?.15:1),ox=sd[0]/n*k,oz=sd[2]/n*k-(m.userData.retro?canal:0);
+ buildFracture();if(na())placePieces();else{archMesh.matrix.copy(m4(main));talG.children.slice().forEach(c=>{c.geometry.dispose();talG.remove(c);});}const h=L[f].h,spread=[0,.5,2.4,4.6][st.frac.app]*(opt.reduced?.55:1)*(S.neck(f)?.55:1),canal=opt.canal/100*(S.neck(f)?14:16.5);
+ if(!na())for(const m of frags){const a=m.geometry.attributes.position.array,r=m.userData.rest,sd=m.userData.seed,n=Math.hypot(sd[0],sd[2])||1,k=frags.length<2||Math.hypot(sd[0],sd[2])<.12?0:spread*(m.userData.retro?.15:1),ox=sd[0]/n*k,oz=sd[2]/n*k-(m.userData.retro?canal:0);
   const Rm=main.R,pm=main.p,Rf=frag.R,pf=frag.p;
   for(let i=0;i<r.length;i+=3){const x=r[i]+ox,y=r[i+1],z=r[i+2]+oz,u=Math.max(0,Math.min(1,(y+h/2)/h)),t=m.userData.soft?u*Measure.fade(z,L[f].d):u*u*(3-2*u),yf=y-h/2,s=1-t;
    a[i]=s*(Rm[0]*x+Rm[1]*y+Rm[2]*z+pm[0])+t*(Rf[0]*x+Rf[1]*yf+Rf[2]*z+pf[0]);
@@ -167,12 +201,12 @@ function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B
  for(const id in screwObj){const li=IX[id.slice(0,-1)],g=S.screwGeom(li,id.slice(-1),st.screws[id]),b=S.mid(B,li),y=v3(V.mv(b.R,g.dir)),o=screwObj[id].g;o.visible=implants;
   const up=v3(V.mv(b.R,[0,1,0])),x=new T.Vector3().crossVectors(y,up).normalize(),z=new T.Vector3().crossVectors(x,y);o.matrix.makeBasis(x,y,z).setPosition(v3(at(b,g.entry)));
   // the shaft shows bending stress; the head does too, unless the screw is selected
-  const q=view.heat&&implants?res.screws.find(x=>x.id===id):null,mt=q?heatMats[Math.round(Math.min(1.05,q.useBend)*20)]:M.ti;
+  const q=view.heat&&implants&&!na()?res.screws.find(x=>x.id===id):null,mt=q?heatMats[Math.round(Math.min(1.05,q.useBend)*20)]:M.ti;
   o.traverse(c=>{if(c.isMesh&&!c.material.transparent)c.material=id===sel&&(!q||c.parent!==o)?M.sel:mt;});}
- $('key').hidden=!(view.heat&&implants&&res.screws.length);$('keysel').hidden=!sel;
+ $('key').hidden=!(view.heat&&implants&&!na()&&res.screws.length);$('keysel').hidden=!sel;
  rods.children.slice().forEach(c=>{c.geometry.dispose();rods.remove(c);});crossG.children.slice().forEach(c=>{c.geometry.dispose();crossG.remove(c);});
- if(implants){const heads={};for(const side of 'LR'){const ids=L.map(v=>v.n+side).filter(id=>st.screws[id]);heads[side]=ids;if(ids.length<2)continue;
-   const P=ids.map(id=>v3(headAt(B,id))),e=(a,b)=>a.clone().add(a.clone().sub(b).normalize().multiplyScalar(9)),cv=new T.CatmullRomCurve3([e(P[0],P[1]),...P,e(P[P.length-1],P[P.length-2])],false,'centripetal'),N=P.length+1;
+ if(implants){const heads={};for(const side of 'LR'){let ids=L.map(v=>v.n+side).filter(id=>st.screws[id]);heads[side]=ids;if(!S.rodded(st,side))continue;const add=(res.extras||[]).filter(e=>e.rod&&e.side===side);if(ids.length+add.length<2)continue;
+   const P=[...add.map(e=>v3(at(S.mid(B,IX[st.level]),V.add(e.entry,V.mul(e.dir,-11))))),...ids.map(id=>v3(headAt(B,id)))];ids=[...add.map(()=>'pelvis'),...ids];const e=(a,b)=>a.clone().add(a.clone().sub(b).normalize().multiplyScalar(9)),cv=new T.CatmullRomCurve3([e(P[0],P[1]),...P,e(P[P.length-1],P[P.length-2])],false,'centripetal'),N=P.length+1;
    for(let i=0;i<N;i++){const sg=[];for(let j=0;j<=8;j++)sg.push(cv.getPoint((i+j/8)/N));const seg=i>0&&i<N-1?res.rodSeg.find(r=>r.side===side&&r.lo===IX[ids[i-1].slice(0,-1)]):null;
     const mt=heatMats[Math.round((view.heat&&seg?Math.min(1.05,seg.use):0)*20)];rods.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sg),8,st.rodD/2,10,false),mt));
     for(const q of i===0?[sg[0]]:i===N-1?[sg[8]]:[]){const m=new T.Mesh(new T.SphereGeometry(st.rodD/2,10,8),mt);m.position.copy(q);rods.add(m);}}}
@@ -183,13 +217,14 @@ function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B
  const ends=[];[[a,L[la].h/2,L[la].d/2],[b,-L[lb].h/2,L[lb].d/2]].forEach((c,i)=>{const p=v3(at(c[0],[0,c[1],-c[2]-4])),e=v3(at(c[0],[0,c[1],c[2]+20])),m=lines[i];m.position.copy(p).add(e).multiplyScalar(.5);m.scale.set(1,p.distanceTo(e),1);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),e.clone().sub(p).normalize());ends.push(e);tags[i].position.copy(e).add(new T.Vector3(0,0,2));});
  write(tags[0],'Top of '+L[la].n);write(tags[1],'Bottom of '+L[lb].n);write(tags[2],g(S.cobb(B,la,lb)),true);tags[2].position.copy(ends[0]).add(ends[1]).multiplyScalar(.5).add(new T.Vector3(0,0,14));
  M.frac.color.copy(inj?FRC:BONE);placeSlab();
- placeCage(B,f);const off=bare(),out=caged(),scan=!!L[f].mesh;archMesh.visible=!off;for(const m of frags){m.visible=!off&&(scan||!out);m.material=scan&&out?M.glass:M.frac;}if(out)for(const i of [f,f+1])if(discs[i])discs[i].visible=false;
+ placeCage(B,f);const off=bare(),out=caged(),scan=!!L[f].mesh;archMesh.visible=!off;for(const m of frags){m.visible=!off&&(scan||!out);if(!na())m.material=scan&&out?M.glass:M.frac;}talG.visible=!off;if(st.top==='C0'&&!L[L.length-1].mesh)bones[L.length-1].material=na()&&(st.level==='C1'||st.level==='C2')?M.clear:M.bone;if(out)for(const i of [f,f+1])if(discs[i])discs[i].visible=false;if(implants&&res.front&&res.front.kind==='disc'&&discs[res.front.joint])discs[res.front.joint].visible=false;
  if(off)for(const m of [...bones,...ghosts,...discs,...ligs,...marks,cord,pelvis])if(m)m.visible=false;
 }
 // only the screws and rods are drawn. There is nothing to show before surgery, or without screws
-const bare=()=>view.hw&&view.stage!=='pre'&&Object.keys(st.screws).length>0;
+const metal=()=>Object.keys(st.screws).length>0||(st.ex||[]).length>0||!!(res&&res.front);
+const bare=()=>view.hw&&view.stage!=='pre'&&metal();
 const heatMats=[...Array(22)].map((_,i)=>new T.MeshStandardMaterial({color:heat(i/20).convertSRGBToLinear(),metalness:.45,roughness:.35}));
-function looks(){const o=view.bone/100;for(const m of [M.bone,M.frac]){m.transparent=o<1;m.opacity=o;m.depthWrite=o>.6;}for(const m of [M.bone,M.frac,M.glass,M.disc,M.cord,M.lig,M.torn]){m.clippingPlanes=view.cut?[cutPlane]:[];m.needsUpdate=true;}}
+function looks(){const o=view.bone/100;for(const m of [M.bone,M.frac,M.part]){m.transparent=o<1;m.opacity=o;m.depthWrite=o>.6;}for(const m of [M.bone,M.frac,M.part,M.glass,M.clear,M.disc,M.cord,M.lig,M.torn]){m.clippingPlanes=view.cut?[cutPlane]:[];m.needsUpdate=true;}}
 
 // ---------- stage changes and animation ----------
 const quat=R=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().set(R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,0,0,0,1));
@@ -230,20 +265,29 @@ function pick(id){sel=id;if(view.stage==='pre')view.stage='red';ui();pose(shown,
 const FR=[['ant','Front height loss',0,80,1,'%'],['post','Back wall height loss',0,60,1,'%'],['com','Comminution of the body',0,95,5,'%'],['canal','Canal narrowing',0,90,1,'%'],['ky','Extra joint angulation',-15,25,1,'°'],['tap','Forward slip',-10,20,1,' mm'],['tlat','Sideways slip',-15,15,1,' mm']];
 const FX=[['posture','Prone positioning recovers',0,60,5,'%'],['plan','Planned rod correction',-15,30,1,'°'],['side','Sideways correction, left +',-25,25,1,'°'],['distract','Distraction',0,10,1,' mm']];
 const PT=[['bmd','Bone density',.35,1.3,.05,' g/cm²'],['weight','Body weight',40,140,5,' kg']];
-const SC=[['len','Length',6,80,1,' mm'],['dia','Diameter',3.5,8.5,.5,' mm'],['dm','Aim, medial +',-60,60,1,'°'],['ds','Aim, cranial +',-60,60,1,'°'],['ex','Entry, outwards +',-20,20,.5,' mm'],['ey','Entry, upwards +',-20,20,.5,' mm'],['ez','Entry, deeper +',-20,20,.5,' mm']];
+const SC=[['len','Length',6,80,1,' mm'],['dia','Outer diameter',3.5,8.5,.5,' mm'],['core','Inner (core) diameter',1.8,7.2,.1,' mm'],['pitch','Thread spacing (pitch)',1,5,.1,' mm'],['dm','Aim, medial +',-60,60,1,'°'],['ds','Aim, cranial +',-60,60,1,'°'],['ex','Entry, outwards +',-20,20,.5,' mm'],['ey','Entry, upwards +',-20,20,.5,' mm'],['ez','Entry, deeper +',-20,20,.5,' mm']];
 const slid=(p,a)=>a.map(([k,n,lo,hi,s,u])=>`<label class="sl"><span>${n}</span><output id="${p}-${k}-v"></output><input type="range" id="${p}-${k}" min="${lo}" max="${hi}" step="${s}"></label>`).join('');
 $('frS').innerHTML=slid('fr',FR);$('fxS').innerHTML=slid('fx',FX);$('ptS').innerHTML=slid('pt',PT);$('scS').innerHTML=slid('sc',SC);
 const bind=(p,a,get)=>a.forEach(([k])=>$(p+'-'+k).addEventListener('input',e=>change(()=>{const o=get();if(o)o[k]=+e.target.value;},p+k)));
 bind('fr',FR,()=>st.frac);bind('fx',FX,()=>st);bind('pt',PT,()=>st);bind('sc',SC,()=>st.screws[sel]);
 const sync=(p,a,o)=>a.forEach(([k,,,,s,u])=>{const x=o[k]??0;$(p+'-'+k).value=x;$(p+'-'+k+'-v').textContent=(s<.1?x.toFixed(2):Math.round(x*10)/10)+u;});
 const opt=(id,o)=>$(id).innerHTML=o.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('');
-opt('type',Object.entries(S.TYPES).map(([k,v])=>[k,k+'  '+v.name]));opt('app',[[1,'Minimal'],[2,'Spread, under half the body'],[3,'Wide, over half the body']]);opt('plc',[[0,'Intact'],[1,'Suspected injury'],[2,'Torn']]);
-opt('neuro',Object.entries(S.NEURO).map(([k,v])=>[k,v[0]]));opt('rod',Object.entries(S.ROD).map(([k,v])=>[k,v.name]));opt('rodD',[3.5,4,4.75,5.5,6,6.35].map(x=>[x,x+' mm']));opt('head',[['mono','Fixed angle'],['poly','Polyaxial']]);opt('support',[['none','None'],['cement','Cement augmentation of the body'],['cage','Corpectomy cage']]);opt('load',Object.entries(S.LOADS).map(([k,v])=>[k,v.name]));
+opt('app',[[1,'Minimal'],[2,'Spread, under half the body'],[3,'Wide, over half the body']]);opt('plc',[[0,'Intact'],[1,'Suspected injury'],[2,'Torn']]);
+opt('scHead',[['','As set for all screws'],...Object.entries(S.HEADS)]);opt('scShape',[['cyl','Cylindrical'],['con','Tapered, thicker at the head']]);
+opt('neuro',Object.entries(S.NEURO).map(([k,v])=>[k,v[0]]));opt('rod',Object.entries(S.ROD).map(([k,v])=>[k,v.name]));opt('rodD',[3.5,4,4.75,5.5,6,6.35].map(x=>[x,x+' mm']));opt('head',Object.entries(S.HEADS));opt('support',[['none','None'],['cement','Cement augmentation of the body'],['disc','Disc cage: removes the torn disc'],['cage','Body cage: removes the broken body']]);opt('load',Object.entries(S.LOADS).map(([k,v])=>[k,v.name]));
+// the types offered at a level, sorted into those the studio calculates and those it only draws
+const code=k=>S.typeOf(k).code||k;let tySeen='';
+const kinds=n=>S.typesAt(n).filter(k=>!ct||!S.typeOf(k).na);
+function typeList(){const ks=kinds(st.level),key=ks.join();if(tySeen===key)return;tySeen=key;const gs=[];for(const k of ks){const t=S.typeOf(k),g=t.na?t.group==='Drawn only'?'Drawn only, not calculated':t.group:'Calculated';let o=gs.find(x=>x[0]===g);if(!o)gs.push(o=[g,[]]);o[1].push(k);}
+ $('type').innerHTML=gs.map(([g,a])=>`<optgroup label="${esc(g)}">${a.map(k=>`<option value="${k}">${esc(code(k)+'  '+S.typeOf(k).name)}</option>`).join('')}</optgroup>`).join('');}
+function setType(k){st.type=k;st.ex=[];if(S.typeOf(k).na&&st.support!=='disc'||k==='B1'&&st.support==='disc'){st.support='none';st.plate=false;}st.frac=S.pick(S.typeOf(k));if(na()){st.mv=S.startMove(k);if(view.stage!=='pre')view.stage='red';}else{delete st.mv;st.plan=S.TYPES[k].plan;}}
+const retype=()=>{const k=S.firstType(st.level,st.type);if(k!==st.type)setType(k);else if(na()&&!st.mv)st.mv=S.startMove(k);};
+for(const k of ['d','a'])$('mv-'+k).addEventListener('input',e=>change(()=>{if(st.mv)st.mv[k]=+e.target.value;},'mv'+k));
 const on=(id,fn)=>$(id).addEventListener('change',e=>change(()=>fn(e.target.type==='checkbox'?e.target.checked:e.target.value)));
 const reach=()=>({up:res.up,down:res.down,index:res.index});
-on('level',v=>{const r=reach();retune(st.level,v);st.level=v;if(ct){refit(v);measured();}st.screws=res.any?S.construct(v,r.up,r.down,r.index):{};sel=null;setTimeout(()=>camera(lastCam));});
-on('type',v=>{st.type=v;st.frac=S.pick(S.TYPES[v]);st.plan=S.TYPES[v].plan;if(ct)measured();});
-on('app',v=>st.frac.app=+v);on('plc',v=>st.frac.plc=+v);on('neuro',v=>st.neuro=v);on('rod',v=>st.rod=v);on('rodD',v=>st.rodD=+v);on('head',v=>st.head=v);on('support',v=>st.support=v);on('load',v=>st.load=v);on('cross',v=>st.cross=v);on('lami',v=>st.lami=v);on('cem',v=>{if(st.screws[sel])st.screws[sel].cem=v;});
+on('level',v=>{const r=reach(),of=IX[st.level],ot=L.length-1-of;if(r.up===ot&&r.up<2)r.up=2;if(r.down===of&&r.down<2)r.down=2;retune(st.level,v);st.level=v;retype();if(ct){refit(v);measured();}st.screws=res.any?S.construct(v,r.up,r.down,r.index):{};sel=null;setTimeout(()=>camera(lastCam));});
+on('type',v=>{setType(v);if(ct)measured();});on('mvB',v=>{if(st.mv)st.mv.bl=v;});
+on('app',v=>st.frac.app=+v);on('plc',v=>st.frac.plc=+v);on('neuro',v=>st.neuro=v);on('rod',v=>st.rod=v);on('rodD',v=>st.rodD=+v);on('head',v=>{st.head=v;for(const s of Object.values(st.screws))delete s.head;});on('support',v=>{st.support=v;if(v!=='cage'&&v!=='disc')st.plate=false;});on('plate',v=>st.plate=v);on('scTech',v=>{const o=st.screws[sel],n=S.defaultScrew(IX[sel.slice(0,-1)],sel.slice(-1),v);for(const k of ['pitch','shape','head'])if(o[k])n[k]=o[k];st.screws[sel]={...n,cem:o.cem};});on('load',v=>st.load=v);on('cross',v=>st.cross=v);on('lami',v=>st.lami=v);on('cem',v=>{if(st.screws[sel])st.screws[sel].cem=v;});
 const step=(k,d)=>change(()=>{const f=IX[st.level],r=reach();r[k]=Math.max(0,Math.min(4,k==='up'?L.length-1-f:f,r[k]+d));st.screws=S.construct(st.level,r.up,r.down,r.index);sel=null;});
 for(const k of ['up','down'])for(const d of [-1,1])$(k+(d<0?'M':'P')).onclick=()=>step(k,d);
 $('index').addEventListener('change',e=>change(()=>{for(const q of 'LR')if(e.target.checked){const d=S.defaultScrew(IX[st.level],q);st.screws[st.level+q]={...d,len:Math.min(40,d.len)};}else delete st.screws[st.level+q];}));
@@ -251,6 +295,10 @@ $('map').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('scDel').onclick=()=>sel&&toggle(sel);
 $('scBoth').onclick=()=>change(()=>{const o=sel.slice(0,-1)+(sel.slice(-1)==='L'?'R':'L');const s={...st.screws[sel]};s.len=S.fitLen(IX[o.slice(0,-1)],o.slice(-1),s,s.len);st.screws[o]=s;});
 $('scFit').onclick=()=>change(()=>{for(const s of res.screws)if(s.ck.anterior)st.screws[s.id].len=S.fitLen(s.li,s.side,st.screws[s.id],st.screws[s.id].len);});
+on('scHead',v=>{const s=st.screws[sel];if(v)s.head=v;else delete s.head;});on('scShape',v=>{const s=st.screws[sel];if(v==='con')s.shape=v;else delete s.shape;});
+// core as a share of the outer diameter, so that it suits screws of other sizes
+$('scAll').onclick=()=>change(()=>{const o={...st.screws[sel]},q=S.coreOf(o)/o.dia;for(const s of Object.values(st.screws)){for(const k of ['core','pitch','shape','head'])delete s[k];if(o.core)s.core=+(q*s.dia).toFixed(2);for(const k of ['pitch','shape','head'])if(o[k])s[k]=o[k];}});
+$('scStd').onclick=()=>change(()=>{for(const k of ['core','pitch','shape','head'])delete st.screws[sel][k];});
 $('scAllCem').onclick=()=>change(()=>{const all=Object.values(st.screws),v=!all.every(s=>s.cem);all.forEach(s=>s.cem=v);});
 $('undo').onclick=()=>{if(!undo.length)return;redo.push(snap());restore(undo.pop());lastKey='';refresh();};
 $('redo').onclick=()=>{if(!redo.length)return;undo.push(snap());restore(redo.pop());refresh();};
@@ -264,7 +312,17 @@ $('howBtn').onclick=()=>$('how').showModal();$('how').onclick=e=>{if(e.target===
 $('hw').onclick=()=>{view.hw=!bare();if(view.hw&&view.stage==='pre')view.stage='red';ui();go(false);save();};
 $('v-bone').addEventListener('input',e=>{if(view.hw){view.hw=false;ui();go(false);}view.bone=+e.target.value;looks();dirty=true;save();});
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);});
-$('cmp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=table[+b.dataset.i];change(()=>{st.screws=S.construct(st.level,c.up,c.down,c.index);sel=null;});if(view.stage==='pre')setStage('red');});
+$('cmp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=table[+b.dataset.i];change(()=>{st.screws=S.construct(st.level,c.up,c.down,c.index);st.support=c.support;st.plate=c.plate;st.ex=[];sel=null;});if(view.stage==='pre')setStage('red');});
+// ---------- ways to treat this fracture ----------
+const same=()=>JSON.stringify([st.level,st.type,st.screws,st.support,st.plate,st.ex]), chosen=()=>st.ap&&st.ap.key===same()?Approaches.A[st.ap.id]:null;
+function useApproach(id){const d=Approaches.A[id].draw;if(ct&&(d.ex||d.lv))return;change(()=>{const p=S.plan(st,d);if(p.top!==st.top||p.bot!==st.bot){st.top=p.top;st.bot=p.bot;applyRange();if(ct)measured();}
+  st.screws=p.screws();st.support=p.support;st.plate=p.plate;st.ex=p.ex;if(st.mv&&metal()){st.mv.d=st.mv.a=0;}sel=null;st.ap={id,key:same()};});if(view.stage==='pre')setStage('red');camera(lastCam);}
+let apSeen='';
+function apUi(){const q=Approaches.list(st.level,st.type),cur=chosen(),key=[st.level,st.type,cur&&st.ap.id,!!ct].join();if(key===apSeen)return;apSeen=key;const cite=r=>`<a href="#refs">[${r.slice().sort((a,b)=>a-b).join(', ')}]</a>`,open=new Set([...document.querySelectorAll('#apList details[open]')].map(e=>e.dataset.id));
+ $('apFor').textContent=`${full(st.level)} ${code(st.type)}: ${TY().name}`;
+ $('apList').innerHTML=['back','front','both','none'].map(r=>{const a=q.filter(x=>x.route===r);return `<h3>${Approaches.ROUTE[r]}</h3>`+(a.length?a.map(x=>{const on=cur&&st.ap.id===x.id,no=x.draw.nodraw||(ct&&(x.draw.ex||x.draw.lv)?'Not drawn with a CT loaded.':'');return `<details class="ap${on?' on':''}" data-id="${x.id}"${on||open.has(x.id)?' open':''}><summary><b>${esc(x.name)}</b><span class="rk r${x.rank}">${Approaches.RANK[x.rank]}</span></summary><p>${esc(x.desc)}${x.note?' <b>'+esc(x.note)+'</b>':''}</p><p><b>When:</b> ${esc(x.when)}</p><p><b>When not:</b> ${esc(x.avoid)} ${cite(x.refs)}</p>${no?`<p class="hint">${esc(no)}</p>`:`${x.draw.part?`<p class="hint">${esc(x.draw.part)}</p>`:''}<button type="button" data-ap="${x.id}">${x.route==='none'?'Clear the implants':on?'Drawn. Draw again':'Draw this'}</button>`}</details>`;}).join(''):`<p class="hint">${r==='none'?'Not a usual choice for this fracture.':'No established option listed for this fracture.'}</p>`);}).join('');}
+$('apList').addEventListener('click',e=>{const b=e.target.closest('button');if(b)useApproach(b.dataset.ap);});
+$('apLeft').textContent=Approaches.LEFT.join('. ')+'.';
 $('copy').onclick=async()=>{const t=summary();try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied';}catch(e){$('sumbox').hidden=false;$('sumlab').textContent='Copy this summary by hand';$('sumtext').value=t;$('sumtext').select();}setTimeout(()=>$('copy').textContent='Copy plan',1600);};
 
 // ---------- region of the spine ----------
@@ -277,8 +335,8 @@ function restore(q){st=JSON.parse(q);if(moved())applyRange();else if(ct&&ct.leve
 // rods and distraction start smaller in the neck
 function retune(a,b){const n=b[0]==='C';if((a[0]==='C')===n)return;st.rodD=n?3.5:5.5;st.distract=n?1:2;}
 function setRegion(top,bot){const ok=S.breakable(top,bot).filter(n=>!ct||S.FRACTURABLE.includes(n)),msg=$('regMsg');
- if(!ok.length){msg.hidden=false;msg.textContent=ct?'With a CT loaded, the region needs a level from T9 to L4 with a neighbour on each side.':'Choose a longer region. It needs at least one level from C3 to L5 with a neighbour on each side, because that is where the fracture goes.';ui();return;}
- msg.hidden=true;const r=reach(),any=res.any,of=IX[st.level],ot=L.length-1-of;change(()=>{const old=st.level;st.top=top;st.bot=bot;if(!ok.includes(old))st.level=ok[Math.floor(ok.length/2)];retune(old,st.level);applyRange();if(ct)measured();const f=IX[st.level];
+ if(!ok.length){msg.hidden=false;msg.textContent=ct?'With a CT loaded, the region needs a level from T9 to L4 with a neighbour on each side.':'Choose a longer region. It needs at least one level that can be fractured, with a neighbour on each side.';ui();return;}
+ msg.hidden=true;const r=reach(),any=res.any,of=IX[st.level],ot=L.length-1-of;change(()=>{const old=st.level;st.top=top;st.bot=bot;if(!ok.includes(old)){const sure=S.assessable(top,bot).filter(n=>ok.includes(n)),q=sure.length?sure:ok;st.level=q[Math.floor(q.length/2)];retype();}retune(old,st.level);applyRange();if(ct)measured();const f=IX[st.level];
   // a construct that was only short because the old region ended there goes back to two levels
   if(old!==st.level||(r.up===ot&&r.up<2))r.up=2;if(old!==st.level||(r.down===of&&r.down<2))r.down=2;st.screws=any?S.construct(st.level,Math.min(L.length-1-f,Math.max(1,r.up)),Math.min(f,Math.max(1,r.down)),r.index):{};sel=null;});pl.n=st.level;if(pl.open)axGo(pl.n);camera(lastCam);}
 $('preset').addEventListener('change',e=>{const v=e.target.value;if(v)setRegion(...v.split('-'));});
@@ -326,10 +384,10 @@ function axDraw(){if(!pl.open||!res||!axV())return;if(!axBox||axBox.n!==pl.n||ax
  x.fillStyle='#e8f0ee';x.fillRect(10,H-12,10*k,3);x.fillRect(10,H-16,1.5,8);x.fillRect(10+10*k-1.5,H-16,1.5,8);x.textAlign='left';x.fillText('10 mm',10,H-26);
  axText();placeSlab();dirty=true;}
 function axText(){const has=q=>!!st.screws[pl.n+q],id=sel&&sel.slice(0,-1)===pl.n?sel:'',s=id&&st.screws[id];$('axAdd').hidden=has('L')&&has('R');$('axAddL').hidden=has('L');$('axAddR').hidden=has('R');$('axEd').hidden=!s;$('axSides').hidden=!(sagittal()&&has('L')&&has('R'));for(const q of 'LR')$('axTo'+q).setAttribute('aria-pressed',sel===pl.n+q);
- $('axHint').textContent=(pl.n===st.level?'Drawn as it was before the collapse. ':'')+(s?'Drag E (entry) or T (tip). The point you drag moves onto this slice. Scroll over the picture to move the slice.':has('L')||has('R')?'Press a screw end to select that screw.':'No screws at this level yet.');if(!s)return;
- const li=axLi(),q=id.slice(-1),c=S.checkScrew(li,q,s),p=S.pathOf(li,q,s),ch=S.channel(li,q),a=ch.pa+(s.dm||0),u=ch.ca+(s.ds||0);
+ $('axHint').textContent=(pl.n===st.level?'Drawn as it was before the fracture. ':'')+(s?'Drag E (entry) or T (tip). The point you drag moves onto this slice. Scroll over the picture to move the slice.':has('L')||has('R')?'Press a screw end to select that screw.':'No screws at this level yet.');if(!s)return;
+ const li=axLi(),q=id.slice(-1),c=S.checkScrew(li,q,s),p=S.pathOf(li,q,s),ch=S.channel(li,q,s),a=ch.pa+(s.dm||0),u=ch.ca+(s.ds||0);
  $('axLen').value=s.len;$('axLenV').textContent=s.len+' mm';const bad=c.breach>0||c.anterior||(p&&p.out>1);$('axOut').className=bad?'bad':'';
- $('axOut').textContent=`${pl.n==='C0'?'Occiput':pl.n} ${q==='L'?'left':'right'}: ${s.dia} × ${s.len} mm, aimed ${Math.abs(a).toFixed(0)}° ${a>=0?'inwards':'outwards'}, ${Math.abs(u)<.5?'level':Math.abs(u).toFixed(0)+'° '+(u>0?'up':'down')}. `+(c.breach>0?`${c.breach.toFixed(1)} mm ${c.where} breach of the ${ch.name||'pedicle'}. `:'')+(p?(p.inBone===0?'The screw misses the bone. ':p.out>1?`${p.out.toFixed(0)} mm of its axis is outside bone. `:''):'')+(c.anterior?`The tip is out through the ${c.wall==='front'?'front cortex':c.wall==='side'?'side wall':'endplate'}. `:'')+(bad?'':'It stays in bone.');
+ $('axOut').textContent=`${pl.n==='C0'?'Occiput':pl.n} ${q==='L'?'left':'right'}: ${s.dia} × ${s.len} mm, aimed ${Math.abs(a).toFixed(0)}° ${a>=0?'inwards':'outwards'}, ${Math.abs(u)<.5?'level':Math.abs(u).toFixed(0)+'° '+(u>0?'up':'down')}. `+(c.breach>0?`${c.breach.toFixed(1)} mm ${c.where} breach of the ${ch.name||'pedicle'}. `:'')+(p?(p.inBone===0?'The screw misses the bone. ':p.out>1?`${p.out.toFixed(0)} mm of its axis is outside bone. `:''):'')+(c.anterior?`The tip is out through the ${c.wall==='front'?'front cortex':c.wall==='side'?'side wall':c.wall==='far'?'far side of the bone':'endplate'}. `:'')+(bad?'':'It stays in bone.');
  const off=p&&p.inBone>0&&p.surface!==null&&Math.abs(p.surface)>1.5;$('axSurf').hidden=!off;}
 function placeSlab(){slab.visible=pl.open&&!!shown&&!!axV()&&!!axBox;if(!slab.visible)return;const b=S.mid(shown,axLi()),P=axPlane(),c=V.add(V.add(P.o,V.mul(P.n,pl.off)),V.add(V.mul(P.u,axBox.x),V.mul(P.w,axBox.z))),k=axBox.fov,m=new T.Matrix4().set(P.u[0]*k,P.w[0]*k,P.n[0],c[0],P.u[1]*k,P.w[1]*k,P.n[1],c[1],P.u[2]*k,P.w[2]*k,P.n[2],c[2],0,0,0,1);slab.matrix.copy(m4(b)).multiply(m);}
 function axSync(){if(!pl.open)return;if(sel)pl.n=sel.slice(0,-1);if(!(IX[pl.n]>=0))pl.n=st.level;const o=[...L].reverse().map(v=>v.n),k=o.join();if($('axLv').dataset.k!==k){$('axLv').dataset.k=k;opt('axLv',o.map(n=>[n,full(n)]));}$('axLv').value=pl.n;$('axUp').disabled=axLi()>=L.length-1;$('axDn').disabled=axLi()<=0;axDraw();}
@@ -393,8 +451,12 @@ $('ctScript').onclick=async()=>{const b=$('ctScript');try{await navigator.clipbo
 
 // ---------- readouts ----------
 const g=x=>{const r=Math.round(x)||0;return r===0?'0°':Math.abs(r)+'° '+(r>0?'kyphosis':'lordosis');}, side=x=>{const r=Math.round(x)||0;return r?Math.abs(r)+'° '+(r>0?'right':'left'):'0°';}, W=['ok','warn','bad'], WORD=['Pass','Caution','Fail'], VW={'Passes checks':0,Borderline:1,'At risk':2,Unstable:2};
-const cname=()=>{if(!res.any)return 'No fixation';return `${res.up} above, ${res.down} below${res.index?', plus fracture level':''}`;};
+const apText=()=>{const a=chosen();return a?`\nApproach chosen: ${Approaches.ROUTE[a.route].toLowerCase()}, ${a.name} (references ${a.refs.slice().sort((x,y)=>x-y).join(', ')} in the app)`:'';};
+const frontName=()=>{const F=res.front;return F?(F.kind==='cage'?'body cage':'disc cage')+(F.plate?' and plate':''):'';},exName=()=>res.extras?(st.ex||[]).map(k=>S.EXTRA[k].name.toLowerCase()).join(', '):'';
+const cname=()=>{const a=chosen(),p=[];if(!res.any)return 'No fixation';if(a&&a.route!=='none')return a.name;if(Object.keys(st.screws).length)p.push(`${res.up} above, ${res.down} below${res.index?', plus fracture level':''}`);if(res.front)p.push(frontName());if(exName())p.push(exName());const t=p.join('; ');return t[0].toUpperCase()+t.slice(1);};
 function ui(){
+ const N=na();document.body.classList.toggle('na',N);typeList();apUi();
+ {const f=IX[st.level],can=v=>!!S.front({...st,support:v,plate:true}),pl=S.front({...st,plate:true});for(const o of $('support').options)o.disabled=(o.value==='disc'||o.value==='cage')&&!can(o.value)||N&&o.value==='cement';$('plate').checked=!!(res.front&&res.front.plate);$('plate').disabled=!(pl&&pl.plate);$('plateNote').textContent=!pl?'Choose a disc or body cage first. A plate is only drawn and calculated together with a cage.':!pl.plate?'The great vessels leave no room for a side plate down to S1.':pl.style==='front'?'On the front of the spine, 2 screws in each vertebra.':'On the left side of the bodies, 2 screws in each vertebra.';}
  for(const k of ['level','type','neuro','rod','rodD','head','support','load'])$(k).value=st[k];const lv=levels().join();if(lvSeen!==lv){lvSeen=lv;opt('level',levels().map(n=>[n,n]));$('level').value=st.level;}$('top').value=st.top;$('bot').value=st.bot;$('preset').value=PRE.some(p=>p[0]===st.top+'-'+st.bot)?st.top+'-'+st.bot:'';$('app').value=st.frac.app;$('plc').value=st.frac.plc;$('cross').checked=st.cross;$('lami').checked=st.lami;$('index').checked=res.index;
  sync('fr',FR,st.frac);sync('fx',FX,st);sync('pt',PT,st);$('upN').textContent=res.up;$('downN').textContent=res.down;
  $('bmdword').textContent=st.bmd<.6?'Poor hold, osteoporotic range':st.bmd<.85?'Reduced hold':'Good hold';
@@ -403,10 +465,17 @@ function ui(){
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
  $('map').innerHTML=L.map((v,i)=>i).reverse().map(i=>{const n=L[i].n,b=q=>{const s=res.screws.find(x=>x.id===n+q),has=st.screws[n+q],c=!has?'':s.use>1||s.ck.breach>=2?'bad':s.use>.8||s.ck.breach>0||s.ck.anterior?'warn':'ok';return `<button type="button" data-id="${n+q}" class="${c}${sel===n+q?' on':''}" aria-label="${n} ${q==='L'?'left':'right'}, ${has?'screw '+has.dia+' by '+has.len:'no screw'}">${has?has.dia+' × '+has.len:'Add'}</button>`;};return `<div class="${n===st.level?'fx':''}">${b('L')}<b>${n==='C0'?'Occ':n}</b>${b('R')}</div>`;}).join('');
  const out=res.screws.filter(x=>x.ck.anterior);$('scFit').hidden=!out.some(x=>S.fitLen(x.li,x.side,st.screws[x.id],st.screws[x.id].len)<st.screws[x.id].len);$('scFit').textContent=`Shorten ${out.map(x=>x.id).join(', ')} to stay in the bone`;
- const s=sel&&st.screws[sel];$('scBox').hidden=!s;$('scHint').hidden=!!s;pinUi();$('hw').disabled=!Object.keys(st.screws).length;$('hw').setAttribute('aria-pressed',bare());if(s){const r=res.screws.find(x=>x.id===sel);$('scName').textContent=`${sel.slice(0,-1)} ${sel.slice(-1)==='L'?'left':'right'}`;sync('sc',SC,s);$('cem').checked=s.cem;
-  $('scOut').innerHTML=`Grade ${r.ck.grade}${r.ck.breach?`, ${r.ck.breach.toFixed(1)} mm ${r.ck.where} breach`:', inside the pedicle'}${r.ck.anterior?`, tip out through the ${r.ck.wall==='front'?'front cortex':r.ck.wall==='side'?'side wall':'endplate'}`:''}. Fills ${Math.round(r.ck.fill*100)}% of the pedicle width. Bending ${r.moment.toFixed(1)} Nm. Pull ${Math.round(r.pull)} N of ${Math.round(r.cap)} N; sideways ${Math.round(r.shear)} N of ${Math.round(r.capSide)} N.`;}
+ const s=sel&&st.screws[sel];$('scBox').hidden=!s;$('scHint').hidden=!!s;pinUi();$('hw').disabled=!metal();$('hw').setAttribute('aria-pressed',bare());if(s){const r=res.screws.find(x=>x.id===sel);$('scName').textContent=`${sel.slice(0,-1)} ${sel.slice(-1)==='L'?'left':'right'}`;sync('sc',SC,{...s,core:S.coreOf(s),pitch:S.pitchOf(s)});$('scHead').value=s.head||'';$('scShape').value=s.shape||'cyl';$('scStd').disabled=!(s.core||s.pitch||s.shape||s.head);{const g=Math.round((S.grip(s)-1)*100),d=(s.dia-S.coreOf(s))/2;$('scDes').textContent=`Thread depth ${d.toFixed(2)} mm, core ${Math.round(S.coreOf(s)/s.dia*100)}% of the outer diameter. ${g?`Estimated hold in bone is ${Math.abs(g)}% ${g>0?'more':'less'} than with the usual core.`:'Usual hold for this size.'} Thread spacing is drawn but does not change the results, because published tests disagree.${s.shape==='con'?' A tapered core counts for bending, not for hold.':''}`;}$('cem').checked=s.cem;const tn=S.techs(sel.slice(0,-1)),tq=tn&&(tn[s.tech||'']);$('scTechBox').hidden=!tn||!!ct;if(tn){$('scTech').innerHTML=Object.entries(tn).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');$('scTech').value=s.tech||'';}$('scWarn').innerHTML=tq?(tq.warn?'<b>'+esc(tq.warn)+'</b> ':'')+`<a href="#refs">[${tq.ref.join(', ')}]</a>`:'';$('scWarn').hidden=!tq||!!ct;
+  $('scOut').innerHTML=`Grade ${r.ck.grade}${r.ck.breach?`, ${r.ck.breach.toFixed(1)} mm ${r.ck.where} breach`:', inside the '+(S.channel(r.li,r.side,s).name||'pedicle')}${r.ck.anterior?`, tip out through the ${r.ck.wall==='front'?'front cortex':r.ck.wall==='side'?'side wall':r.ck.wall==='far'?'far side of the bone':'endplate'}`:''}. Fills ${Math.round(r.ck.fill*100)}% of the ${S.channel(r.li,r.side,s).name||'pedicle'} width. `+(N?'':`Bending ${r.moment.toFixed(1)} Nm. Pull ${Math.round(r.pull)} N of ${Math.round(r.cap)} N; sideways ${Math.round(r.shear)} N of ${Math.round(r.capSide)} N.`);}
+ // a fracture that is only drawn: say so, say why, and show what is published instead of numbers
+ if(N){const t=TY(),m=st.mv,two=t.bl&&m.bl;$('verdict').className='none';$('vw').textContent='Cannot assess this fracture';$('vc').textContent=`${full(st.level)} ${code(st.type)}${two?' BL':''}. ${t.name}. ${cname()}`;$('vr').textContent='The app draws and classifies it, but gives no stability result.';
+  $('naWhy').textContent=t.why;$('naDesc').textContent=t.desc;$('naAo').textContent=t.ao+(two?' BL':'');$('naGroup').textContent=(t.group==='Drawn only'?'':t.group+', ')+code(st.type);$('naCare').innerHTML=esc(t.care)+' <a href="#refs">['+t.refs.join(', ')+']</a>';
+  for(const k of ['d','a']){const q=t[k],e=$('mv-'+k);e.closest('label').hidden=!q;if(q){e.min=q[1];e.max=q[2];e.step=q[3];e.value=m[k];$('mv-'+k+'-v').textContent=m[k]+q[5];$('mv-'+k+'-n').textContent=q[0];}}
+  $('mvBox').hidden=!t.bl;$('mvB').checked=!!m.bl;$('mvNone').hidden=!!(t.d||t.a);
+  const bad=res.screws.filter(x=>x.ck.breach>0||x.ck.anterior);$('naScrews').textContent=(res.front?`Front of the spine: ${frontName()}. `:'')+(exName()?`Special implants: ${exName()}, drawn at a fixed position that fits this generic bone. `:'')+(!res.any?'No screws placed.':!res.screws.length?'':`${res.screws.length} screws placed. ${bad.length?bad.map(x=>`${x.id}: ${x.ck.breach>0?x.ck.breach.toFixed(1)+' mm '+x.ck.where+' breach':'tip out of the bone'}`).join('; ')+'.':'All stay inside the bone.'} This checks position only, in generic bone, not whether the fixation would hold.`)+(Object.keys(st.screws).some(k=>/^C[1-7]/.test(k))?' The vertebral artery is not in this model.':'');
+  $('cmp').innerHTML='';return;}
  // verdict
- const w=VW[res.verdict];$('verdict').className=W[w];$('vw').textContent=res.verdict;$('vc').textContent=`${ct?'CT anatomy. ':''}${st.level} ${st.type}. ${cname()}`;
+ const w=VW[res.verdict];$('verdict').className=W[w];$('vw').textContent=res.verdict;$('vc').textContent=`${ct?'CT anatomy. ':''}${st.level} ${code(st.type)}. ${cname()}`;$('neckNote').hidden=!S.neck(IX[st.level]);
  const top=res.checks.filter(c=>c.s===Math.max(...res.checks.map(c=>c.s))&&c.s>0);$('vr').textContent=!res.any?`${res.score.name} ${res.score.tlics}, ${res.score.advice}. Motion ${Math.round(res.maxPct)}% of intact.`:top.length?'Because of: '+top.map(c=>c.n.toLowerCase()).join(', ')+'.':'All checks pass.';
  const K=res.k,al=[['Injured',K.pre],['Corrected',K.red],['Under load',K.load],['Normal here',K.norm]],mx=Math.max(20,...al.map(a=>Math.abs(a[1])));
  $('align').innerHTML=al.map(([n,x])=>`<div class="bar"><span>${n}</span><i><u style="${x>=0?'left:50%':'right:50%'};width:${Math.abs(x)/mx*50}%"></u></i><b>${g(x)}</b></div>`).join('');
@@ -414,19 +483,30 @@ function ui(){
  const P=res.pct;$('motion').innerHTML=[['Flexion and extension',P.fe,res.rom.fe],['Side bending',P.lat,res.rom.lat],['Rotation',P.ax,res.rom.ax]].map(([n,x,d])=>`<div class="bar m"><span>${n}</span><i><u class="${W[x<50?0:x<100?1:2]}" style="left:0;width:${Math.min(100,x/2)}%"></u><s></s></i><b>${Math.round(x)}% <small>${d.toFixed(1)}°</small></b></div>`).join('');
  $('checks').innerHTML=res.checks.map(c=>`<li class="${W[c.s]}"><b>${WORD[c.s]}</b><span>${esc(c.n)}<small>Target ${esc(c.t)}</small></span><em>${esc(c.v)}</em></li>`).join('');
  const sc=res.score;$('scores').innerHTML=`<tr><td>${sc.name}</td><td>${sc.morph} + ${sc.plc} + ${sc.ne}</td><td><b>${sc.tlics}</b></td><td>${sc.advice}</td></tr>`+(sc.lsc?`<tr><td>Load sharing</td><td>${sc.lsc.join(' + ')}</td><td><b>${sc.ls}</b></td><td>${sc.ls>=7?'short posterior fixation alone at risk':'posterior fixation reasonable'}</td></tr>`:'');
- $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any;return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.any?r.span:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.any?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.any?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
+ $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any&&c.support===st.support&&c.plate===!!(res.front&&res.front.plate);return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.screws.length?r.span:r.front&&r.front.plate?r.front.hi-r.front.lo:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.screws.length?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.screws.length?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
 }
-const VERSION='1.2.3',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
+const VERSION='1.5',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
 {const e=$('top0'),fit=()=>document.documentElement.style.setProperty('--head',e.offsetHeight+'px');new ResizeObserver(fit).observe(e);fit();}
-function summary(){const r=res,K=r.k,F=st.frac;return `Spine fixation studio, version ${VERSION}: virtual plan
+function summary(){const r=res,K=r.k,F=st.frac;if(na()){const t=TY(),m=st.mv;return `Spine fixation studio, version ${VERSION}: virtual plan
+${NOTICE}
+${CREDIT}
+Anatomy: generic
+Fracture: ${full(st.level)} ${code(st.type)}${t.bl&&m.bl?' BL':''}, ${t.name} (${t.ao})${t.d?`; ${t.d[0].toLowerCase()} ${m.d}${t.d[5]}`:''}${t.a?`; ${t.a[0].toLowerCase()} ${m.a}${t.a[5]}`:''}
+Region: ${full(st.top)} to ${full(st.bot)}
+Stability: not assessed. ${t.why}
+Published guidance: ${t.care} (${t.refs.length>1?'references':'reference'} ${t.refs.join(', ')} in the app)
+Construct drawn: ${cname()}
+Screws: ${Object.entries(st.screws).map(([k,s])=>`${k} ${tname(k,s).toLowerCase()} ${s.dia}x${s.len}`).join('; ')||'none'}${res.front?`
+Front of the spine: ${frontName()}`:''}${exName()?`
+Special implants: ${exName()}`:''}${apText()}`;}return `Spine fixation studio, version ${VERSION}: virtual plan
 ${NOTICE}
 ${CREDIT}
 Anatomy: ${ct?'imported from CT, levels '+ct.M.map(m=>m.n).join(' '):'generic'}
-Fracture: ${st.level} ${st.type} ${S.TYPES[st.type].name}; front height loss ${F.ant}%, back ${F.post}%, comminution ${F.com}%, canal ${F.canal}%, PLC ${['intact','suspected','torn'][F.plc]}, neurology ${S.NEURO[st.neuro][0].toLowerCase()}
+Fracture: ${st.level} ${code(st.type)} ${TY().name}; front height loss ${F.ant}%, back ${F.post}%, comminution ${F.com}%, canal ${F.canal}%, PLC ${['intact','suspected','torn'][F.plc]}, neurology ${S.NEURO[st.neuro][0].toLowerCase()}
 Region: ${full(st.top)} to ${full(st.bot)}
 Scores: ${r.score.name} ${r.score.tlics} (${r.score.advice})${r.score.lsc?`; load sharing ${r.score.ls} of 9`:''}
-Construct: ${cname()}; ${r.span} motion segments; ${S.ROD[st.rod].name} ${st.rodD} mm rods; ${st.head==='poly'?'polyaxial':'fixed-angle'} screws; crosslinks ${st.cross?'yes':'no'}; front support ${st.support}; laminectomy ${st.lami?'yes':'no'}
-Screws: ${Object.entries(st.screws).map(([k,s])=>`${k} ${s.dia}x${s.len}${s.dm?`, aim ${Math.abs(s.dm)}° ${s.dm>0?'medial':'lateral'}`:''}${s.ds?`, ${Math.abs(s.ds)}° ${s.ds>0?'cranial':'caudal'}`:''}${s.ex?`, entry ${Math.abs(s.ex)} mm ${s.ex>0?'out':'in'}`:''}${s.ey?`, entry ${Math.abs(s.ey)} mm ${s.ey>0?'up':'down'}`:''}${s.ez?`, entry ${Math.abs(s.ez)} mm ${s.ez>0?'deeper':'shallower'}`:''}${s.cem?' cement':''}`).join('; ')||'none'}
+Construct: ${cname()}; ${r.screws.length?r.span:0} motion segments; ${S.ROD[st.rod].name} ${st.rodD} mm rods; ${heads()} screw heads; crosslinks ${st.cross?'yes':'no'}; front support ${r.front?frontName():st.support}; laminectomy ${st.lami?'yes':'no'}${apText()}
+Screws: ${Object.entries(st.screws).map(([k,s])=>`${k}${s.tech?' '+tname(k,s).toLowerCase():''} ${s.dia}x${s.len}${s.dm?`, aim ${Math.abs(s.dm)}° ${s.dm>0?'medial':'lateral'}`:''}${s.ds?`, ${Math.abs(s.ds)}° ${s.ds>0?'cranial':'caudal'}`:''}${s.ex?`, entry ${Math.abs(s.ex)} mm ${s.ex>0?'out':'in'}`:''}${s.ey?`, entry ${Math.abs(s.ey)} mm ${s.ey>0?'up':'down'}`:''}${s.ez?`, entry ${Math.abs(s.ez)} mm ${s.ez>0?'deeper':'shallower'}`:''}${s.cem?' cement':''}${design(s)?', '+design(s):''}`).join('; ')||'none'}
 Local angle: injured ${g(K.pre)}, corrected ${g(K.red)}, under load ${g(K.load)}, normal ${g(K.norm)}
 Sideways tilt: injured ${side(r.lean.pre)}, corrected ${side(r.lean.red)}, under load ${side(r.lean.load)}; planned correction ${st.side||0}° (left +)
 Motion against intact: flexion-extension ${Math.round(r.pct.fe)}%, side bending ${Math.round(r.pct.lat)}%, rotation ${Math.round(r.pct.ax)}%
@@ -436,13 +516,17 @@ ${r.checks.map(c=>`- ${WORD[c.s]}: ${c.n}, ${c.v}`).join('\n')}`;}
 // ---------- pinned plan: a second plan kept beside the current one ----------
 const mark3=q=>q.map(x=>+x.toFixed(1));
 // every screw as a row of plain numbers. Points are in mm from the centre of that vertebra: left +, up +, front +
-const screwRows=()=>[...res.screws].sort((a,b)=>b.li-a.li||(a.side<b.side?-1:1)).map(x=>{const s=st.screws[x.id],q=S.screwGeom(x.li,x.side,s),c=S.channel(x.li,x.side);
- return [full(L[x.li].n),x.side==='L'?'Left':'Right',s.dia,s.len,...mark3(q.entry),...mark3(q.tip),+(c.pa+(s.dm||0)).toFixed(1),+(c.ca+(s.ds||0)).toFixed(1),s.cem?'yes':'no',x.ck.grade,+x.ck.breach.toFixed(1),x.ck.where||'none',x.ck.anterior?'yes':'no',Math.round(x.useBend*100),Math.round(x.usePull*100)];});
+// screw design in words, only where it differs from the usual one
+const design=s=>[s.core?`core ${S.coreOf(s).toFixed(1)} mm`:'',s.pitch?`pitch ${s.pitch} mm`:'',s.shape==='con'?'tapered core':'',s.head?S.HEADS[s.head].toLowerCase()+' head':''].filter(Boolean).join(', ');
+const heads=()=>{const q=[...new Set((res.screws.length?Object.values(st.screws):[st]).map(s=>S.HEADS[S.headOf(st,s)].toLowerCase()))];return q.join(' and ');};
+const screwRows=()=>[...res.screws].sort((a,b)=>b.li-a.li||(a.side<b.side?-1:1)).map(x=>{const s=st.screws[x.id],q=S.screwGeom(x.li,x.side,s),c=S.channel(x.li,x.side,s);
+ return [full(L[x.li].n),x.side==='L'?'Left':'Right',s.dia,s.len,...mark3(q.entry),...mark3(q.tip),+(c.pa+(s.dm||0)).toFixed(1),+(c.ca+(s.ds||0)).toFixed(1),s.cem?'yes':'no',x.ck.grade,+x.ck.breach.toFixed(1),x.ck.where||'none',x.ck.anterior?'yes':'no',na()?null:Math.round(x.useBend*100),na()?null:Math.round(x.usePull*100),tname(x.id,s),+S.coreOf(s).toFixed(2),S.pitchOf(s),s.shape==='con'?'tapered':'cylindrical',S.HEADS[S.headOf(st,s)]];});
+const tname=(id,s)=>{const t=S.techs(id.slice(0,-1));return t?(t[s.tech||'']||t['']).label:id.startsWith('C0')?'Occipital':'Pedicle';};
 // name, value, unit, and how many decimals to show
-const facts=()=>{const r=res,p=r.pct,n=x=>r.any?x:null;return [['Local angle after correction',r.k.red,'°',1],['Local angle under load',r.k.load,'°',1],['Flexion and extension',p.fe,'%',0],['Side bending',p.lat,'%',0],['Rotation',p.ax,'%',0],['Rod stress',n(r.maxRod*100),'%',0],['Screw bending',n(r.maxBend*100),'%',0],['Screw hold used',n(r.maxPull*100),'%',0]];};
+const facts=()=>{if(na())return ['Local angle after correction','Local angle under load','Flexion and extension','Side bending','Rotation','Rod stress','Screw bending','Screw hold used'].map((n,i)=>[n,null,i<2?'°':'%',i<2?1:0]);const r=res,p=r.pct,n=x=>r.screws.length?x:null;return [['Local angle after correction',r.k.red,'°',1],['Local angle under load',r.k.load,'°',1],['Flexion and extension',p.fe,'%',0],['Side bending',p.lat,'%',0],['Rotation',p.ax,'%',0],['Rod stress',n(r.maxRod*100),'%',0],['Screw bending',n(r.maxBend*100),'%',0],['Screw hold used',n(r.maxPull*100),'%',0]];};
 const snapPlan=()=>({st:snap(),name:cname(),verdict:res.verdict,rod:`${S.ROD[st.rod].name} ${st.rodD} mm`,screws:Object.keys(st.screws).length,facts:facts(),rows:screwRows()});
 // everything apart from the implants and the correction should match, or the two plans are not a fair comparison
-const SAME=[['fractured level',s=>s.level],['fracture',s=>[s.type,s.frac]],['neurology',s=>s.neuro],['bone density',s=>s.bmd],['body weight',s=>s.weight],['activity',s=>s.load],['spine region',s=>[s.top,s.bot]]];
+const SAME=[['fractured level',s=>s.level],['fracture',s=>[s.type,s.frac,s.mv||0]],['neurology',s=>s.neuro],['bone density',s=>s.bmd],['body weight',s=>s.weight],['activity',s=>s.load],['spine region',s=>[s.top,s.bot]]];
 function pinUi(){$('pinBtn').textContent=pin?'Pin this plan instead':'Pin this plan';$('pinBox').hidden=!pin;$('pinHint').hidden=!!pin;if(!pin)return;
  const now=snapPlan(),old=JSON.parse(pin.st),odd=SAME.filter(q=>JSON.stringify(q[1](old))!==JSON.stringify(q[1](st))).map(q=>q[0]),same=pin.st===now.st,num=(x,u,d)=>x===null?'–':(+x.toFixed(d)+0)+u;
  $('pinRows').innerHTML=[['Construct',pin.name,now.name],['Screws',pin.screws,now.screws],['Rods',pin.rod,now.rod],['Verdict',pin.verdict,now.verdict]].map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td></td></tr>`).join('')
@@ -454,25 +538,25 @@ $('pinLoad').onclick=()=>{const q=pin.st;change(()=>{restore(q);sel=null;});came
 
 // ---------- CSV export ----------
 const cell=x=>{const t=x===null||x===undefined?'':String(x);return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
-function csv(){const F=st.frac,now=snapPlan(),P=pin&&JSON.parse(pin.st),two=f=>[f(st),P?f(P):''],ty=s=>S.TYPES[s.type].name;
+function csv(){const F=st.frac,now=snapPlan(),P=pin&&JSON.parse(pin.st),two=f=>[f(st),P?f(P):''],ty=s=>S.typeOf(s.type).name,fr=f=>s=>S.typeOf(s.type).na?'':f(s);
  const rows=[['Spine fixation studio','version '+VERSION],[NOTICE],[CREDIT],['Anatomy',ct?'imported from CT':'generic'],[],['Measure','Unit','Current plan','Pinned plan'],
-  ['Region','',...two(s=>full(s.top)+' to '+full(s.bot))],['Fractured level','',...two(s=>s.level)],['Fracture type','',...two(s=>s.type+' '+ty(s))],['Front height loss','%',...two(s=>s.frac.ant)],['Back wall height loss','%',...two(s=>s.frac.post)],['Comminution','%',...two(s=>s.frac.com)],['Canal narrowing','%',...two(s=>s.frac.canal)],
+  ['Region','',...two(s=>full(s.top)+' to '+full(s.bot))],['Fractured level','',...two(s=>s.level)],['Fracture type','',...two(s=>code(s.type)+(s.mv&&s.mv.bl?' BL':'')+' '+ty(s))],['AO label','',...two(s=>S.typeOf(s.type).ao||'AO '+code(s.type))],['Shift of the pieces','mm',...two(s=>s.mv?s.mv.d:'')],['Tilt of the pieces','deg',...two(s=>s.mv?s.mv.a:'')],['Why it was not assessed','',...two(s=>S.typeOf(s.type).why||'')],['Front height loss','%',...two(fr(s=>s.frac.ant))],['Back wall height loss','%',...two(fr(s=>s.frac.post))],['Comminution','%',...two(fr(s=>s.frac.com))],['Canal narrowing','%',...two(fr(s=>s.frac.canal))],
   ['Bone density','g/cm2',...two(s=>s.bmd)],['Body weight','kg',...two(s=>s.weight)],['Activity','',...two(s=>S.LOADS[s.load].name)],
-  ['Construct','',now.name,pin?pin.name:''],['Rods','',now.rod,pin?pin.rod:''],['Screw head','',...two(s=>s.head==='poly'?'polyaxial':'fixed angle')],['Crosslinks','',...two(s=>s.cross?'yes':'no')],['Front column support','',...two(s=>s.support)],['Laminectomy','',...two(s=>s.lami?'yes':'no')],
+  ['Construct','',now.name,pin?pin.name:''],['Rods','',now.rod,pin?pin.rod:''],['Screw head','',...two(s=>S.HEADS[s.head])],['Crosslinks','',...two(s=>s.cross?'yes':'no')],['Approach chosen','',...two(s=>s.ap&&Approaches.A[s.ap.id]&&s.ap.key===JSON.stringify([s.level,s.type,s.screws,s.support,s.plate,s.ex])?Approaches.ROUTE[Approaches.A[s.ap.id].route]+': '+Approaches.A[s.ap.id].name:'')],['Front column support','',...two(s=>({none:'none',cement:'cement',disc:'disc cage',cage:'body cage'}[s.support]))],['Front plate','',...two(s=>s.plate?'yes':'no')],['Special implants','',...two(s=>(s.ex||[]).map(k=>S.EXTRA[k].name).join('; '))],['Laminectomy','',...two(s=>s.lami?'yes':'no')],
   ['Prone positioning recovers','%',...two(s=>s.posture)],['Planned rod correction','deg',...two(s=>s.plan)],['Sideways correction (left +)','deg',...two(s=>s.side||0)],['Distraction','mm',...two(s=>s.distract)],
   ...now.facts.map(([n,x,u],i)=>[n+(u==='°'?' (kyphosis +)':i<5?' (of intact)':' (of limit)'),u==='°'?'deg':'%',x===null?'':+x.toFixed(1),pin&&pin.facts[i][1]!==null?+pin.facts[i][1].toFixed(1):'']),['Verdict','',now.verdict,pin?pin.verdict:''],[],
   ['Screw positions are in mm from the centre of each vertebra: left +, up +, front +'],
-  ['Plan','Level','Side','Diameter mm','Length mm','Entry left','Entry up','Entry front','Tip left','Tip up','Tip front','Aim inwards deg','Aim up deg','Cement','Grade','Breach mm','Breach wall','Tip out of bone','Bending % of limit','Hold % used'],
+  ['Plan','Level','Side','Diameter mm','Length mm','Entry left','Entry up','Entry front','Tip left','Tip up','Tip front','Aim inwards deg','Aim up deg','Cement','Grade','Breach mm','Breach wall','Tip out of bone','Bending % of limit','Hold % used','Screw type','Core diameter mm','Thread pitch mm (drawn only)','Core shape','Head'],
   ...now.rows.map(r=>['Current',...r]),...(pin?pin.rows.map(r=>['Pinned',...r]):[])];
  return '\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';}
 const saver=self.claude?.use?self.claude.use('downloads').catch(()=>null):null;let saverIs;if(saver)saver.then(d=>saverIs=d);
-$('csv').onclick=async()=>{const text=csv(),filename=`spine-plan-${st.level}-${st.type}.csv`,b=$('csv'),tell=t=>{b.textContent=t;setTimeout(()=>b.textContent='Export CSV',1800);};
+$('csv').onclick=async()=>{const text=csv(),filename=`spine-plan-${st.level}-${code(st.type).replace(/[^\w]+/g,'-')}.csv`,b=$('csv'),tell=t=>{b.textContent=t;setTimeout(()=>b.textContent='Export CSV',1800);};
  const byHand=()=>{$('sumbox').hidden=false;$('sumlab').textContent='Saving is not available here. Copy this text into a file ending in .csv';$('sumtext').value=text.slice(1);$('sumtext').select();};
  if(saver){if(!saverIs)return byHand();try{await saverIs.save({filename,data:text});tell('Saved');}catch(e){if(/declin|cancel|denied|abort/i.test((e&&(e.code||e.name)||'')+' '+(e&&e.message||'')))tell('Not saved');else byHand();}return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);tell('Saved');};
 
 let seen='';
-function refresh(){if(moved())applyRange();const sk=JSON.stringify(st.screws);if(seen&&seen[1]!==sk&&seen[0]===st.level&&view.stage==='pre')view.stage='red';seen=[st.level,sk];
+function refresh(){if(moved())applyRange();retype();if(na()&&(view.stage==='load'||view.stage==='bend'))view.stage='red';const sk=JSON.stringify(st.screws);if(seen&&seen[1]!==sk&&seen[0]===st.level&&view.stage==='pre')view.stage='red';seen=[st.level,sk];
  try{res=S.solve(st);table=S.compare(st);$('err').hidden=true;}catch(e){$('err').hidden=false;$('err').textContent='This construct could not be solved. Undo the last change. ('+e.message+')';return;}
  if(sel&&!st.screws[sel])sel=null;buildFracture();syncScrews();ui();axSync();if(ct)ctUI($('ctMsg').textContent);go(true);save();}
 

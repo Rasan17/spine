@@ -10,6 +10,7 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI, NMDEG = 1000 * R2D; // Nm/deg ->
 // ---------- anatomy, listed bottom to top ----------
 // h,d,w body height/depth/width; pw,ph pedicle width/height; pa pedicle convergence (deg); cw canal half-width
 // disc,lord: height and lordosis of the joint BELOW this vertebra; rom at 10 Nm [flex, ext, lateral, axial] of that joint
+const FX = typeof module!=='undefined'?require('./fractures.js'):root.Fractures;   // fractures that are drawn but not calculated
 const ALL = [
  {n:'S1', h:26,  d:33,  w:50,  pw:18,  ph:14,  pa:25, cw:14,  sl:40},
  {n:'L5', h:28,  d:35,  w:49,  pw:18,  ph:14,  pa:28, cw:13,  sl:45, disc:11, lord:18,  rom:[10,7.8,5.5,1.4]},
@@ -47,11 +48,38 @@ let range=['T6','S1'];
 function setRange(top,bot){const a=NAMES.indexOf(bot),b=NAMES.indexOf(top); if(a<0||b<0||!breakable(top,bot).length)throw new Error('This region has no level that can hold a fracture');
  range=[top,bot]; L.length=base.length=0; for(const k in IX)delete IX[k];
  ALL.slice(a,b+1).forEach((v,i)=>{L.push({...v});base.push({...v});IX[v.n]=i;}); romOf.c={};}
-// levels that can be fractured in this model: C3 to L5, with a neighbour on each side
-function breakable(top,bot){const a=NAMES.indexOf(bot),b=NAMES.indexOf(top);return NAMES.slice(Math.max(a+1,1),Math.min(b,NAMES.indexOf('C2'))).reverse();}
+// levels whose fractures are calculated: C3 to L5, with a neighbour on each side
+function assessable(top,bot){const a=NAMES.indexOf(bot),b=NAMES.indexOf(top);return NAMES.slice(Math.max(a+1,1),Math.min(b,NAMES.indexOf('C2'))).reverse();}
+// levels that can be fractured at all: also C1 and C2, and the sacrum, which are drawn but not calculated
+function breakable(top,bot){const a=NAMES.indexOf(bot),b=NAMES.indexOf(top),i=n=>NAMES.indexOf(n),o=assessable(top,bot);
+ if(b>=i('C1')&&a<i('C2'))o.unshift('C2');if(b>=i('C1')&&a<i('C1'))o.unshift('C1');if(a===0&&b>0)o.push('S1');return o;}
+const typesAt=n=>n==='C1'||n==='C2'||n==='S1'?FX.at(n):n==='C0'?[]:[...Object.keys(TYPES),...FX.at(n)];
+const typeOf=k=>TYPES[k]||FX.T[k];
+// a sensible type to start from when the level changes and the old type does not exist there
+const firstType=(n,k)=>typesAt(n).includes(k)?k:FX.FIRST[n]||'A4';
 const neck=li=>L[li].reg==='c', size=li=>neck(li)?.6:1;           // size of the screw head
 // base = generic anatomy, kept so that a CT import can be undone
 function setPatient(d){L.forEach((v,i)=>{for(const k in v)if(k!=='n')delete v[k];Object.assign(v,base[i],d&&d[i]||{});});romOf.c={};}
+// ---------- other ways to place a screw in the neck ----------
+// ch: entry point e, aim pa inwards and ca upwards in degrees, back = depth from the entry to the narrowest part, w and h = its size there.
+// to = the neighbour the screw also holds: 1 above, -1 below. hold = pull-out strength against the usual screw formula, set from published tests
+const ch=(name,e,pa,ca,back,w,h,len,o)=>{const a=pa*D2R,c=ca*D2R,d=[-Math.sin(a)*Math.cos(c),Math.sin(c),Math.cos(a)*Math.cos(c)];return {name,x:e[0]+d[0]*back,y:e[1]+d[1]*back,z:e[2]+d[2]*back,w,h,back,pa,ca,len,dia:3.5,hold:1,...o};};
+const ARTERY='The vertebral artery is not in this model. Check its course on CT angiography before choosing this screw.';
+const TECH={
+ C1:{'':{label:'Lateral mass',ref:[42]},arch:{label:'Through the posterior arch (C1 pedicle)',ref:[42],warn:'The vertebral artery runs over the arch and is not in this model. The arch must be thick enough on CT.',q:()=>ch('arch',[14,1,-25],-15,0,8,6,6.5,26)}},
+ C2:{'':{label:'Pedicle',ref:[42],warn:ARTERY},
+  pars:{label:'Pars (isthmus)',ref:[42,45],warn:'Shorter than a pedicle screw, to stop below the vertebral artery. The artery is not in this model.',q:()=>ch('pars',[18.6,-7,-22],22,27,9,6.4,6.4,16,{hold:.8})},
+  lam:{label:'Laminar, crossing',ref:[43,44],q:s=>ch('lamina',[2.5,s==='L'?-3.4:-7.4,-30.4],60,4,10,5,6,24,{hold:.62,thin:1})},
+  ta:{label:'C1–2 transarticular (Magerl)',ref:[43,46],warn:'Not possible in up to 1 in 5 patients because of a high or medial vertebral artery, which this model does not show.',to:1,q:()=>ch('isthmus',[16.5,-13,-19.5],0,55,14,6.4,6.4,40)}},
+ C7:{'':{label:'Pedicle',ref:[48]},
+  mass:{label:'Lateral mass',ref:[48],q:()=>ch('lateral mass',[16,-3,-25.3],-12,17,6,8,8,12)},
+  facet:{label:'Transfacet, C7 into T1',ref:[49],to:-1,q:()=>ch('facet',[16,-2,-25.3],-3,-55,8,8,8,18)},
+  lam:{label:'Laminar, crossing',ref:[44],q:s=>ch('lamina',[2,s==='L'?-1.6:-5.4,-29.3],65,3,10,5,6,24,{hold:1.07,thin:1})}}
+};
+for(const n of ['C3','C4','C5','C6'])TECH[n]={'':{label:'Lateral mass',ref:[47]},
+ ped:{label:'Pedicle',ref:[47,50],warn:ARTERY,q:()=>{const v=ALL.find(q=>q.n===n),x=n==='C5'||n==='C6'?21.7:22.3;return ch('pedicle',[x,1,-v.d/2-12.4],n==='C5'||n==='C6'?41:46,0,14,v.pw,v.ph,26,{hold:.95});}},
+ facet:{label:`Transfacet, ${n} into C${+n[1]+1}`,ref:[49,51],to:-1,q:()=>{const v=ALL.find(q=>q.n===n);return ch('facet',[16,1,-v.d/2-15.4],-14,-55,8,8.5,8.5,18);}}};
+const techs=n=>TECH[n]||null, techOf=(n,s)=>s&&s.tech&&TECH[n]&&TECH[n][s.tech]||null, mateOf=(li,s)=>{const t=techOf(L[li].n,s),m=t&&t.to?li+t.to:-1;return m>=0&&m<L.length?m:-1;};
 const FRACTURABLE = ['T9','T10','T11','T12','L1','L2','L3','L4'];
 
 // ---------- fracture presets: ant/post height loss %, comminution %, apposition 1-3, canal %, PLC 0 intact 1 suspected 2 torn, extra joint kyphosis, translation, disc damage ----------
@@ -61,18 +89,32 @@ const TYPES = {
  A3:{name:'Incomplete burst',       ant:45,post:12,com:50,app:2,canal:35,plc:0,ky:0, tap:0,tlat:0,plan:12},
  A4:{name:'Complete burst',         ant:55,post:25,com:75,app:3,canal:50,plc:0,ky:2, tap:0,tlat:0,plan:15},
  B1:{name:'Bony Chance',            ant:20,post:0, com:35,app:1,canal:0, plc:2,ky:6, tap:0,tlat:0,plan:12},
+ B2M:{code:'B2',name:'Mixed Chance: broken bone in front, torn ligaments behind',ant:20,post:0, com:35,app:1,canal:0, plc:2,ky:6, tap:0,tlat:0,plan:12},
+ B2L:{code:'B2',name:'Ligamentous Chance, through the disc',ant:0,post:0, com:0, app:1,canal:0, plc:2,ky:12,tap:0,tlat:0,plan:12},
  B2:{name:'Ligamentous tension band, with burst',ant:50,post:15,com:65,app:3,canal:40,plc:2,ky:8,tap:0,tlat:0,plan:18},
  B3:{name:'Hyperextension',         ant:0, post:0, com:10,app:1,canal:0, plc:0,ky:-9,tap:-2,tlat:0,plan:-8},
  C: {name:'Translation / dislocation',ant:40,post:15,com:60,app:3,canal:60,plc:2,ky:8,tap:9,tlat:5,plan:15}
 };
 // remaining stiffness of the disc above / below the fracture
-const DISC = {A1:[.95,1],A2:[.8,.8],A3:[.65,1],A4:[.5,.65],B1:[.8,.9],B2:[.35,.8],B3:[.1,1],C:[.1,.6]};
+const DISC = {A1:[.95,1],A2:[.8,.8],A3:[.65,1],A4:[.5,.65],B1:[.8,.9],B2M:[.8,.9],B2L:[.1,1],B2:[.35,.8],B3:[.1,1],C:[.1,.6]};
 const PLCF = [1, .5, .05];
 // share of each motion resisted by facets and posterior ligaments: flex, ext, lateral, axial
 const POST = [.40, .45, .25, .55];
 
 const ROD = {Ti:{name:'Titanium alloy',E:110e3,lim:500},CoCr:{name:'Cobalt-chrome',E:240e3,lim:600},SS:{name:'Stainless steel',E:200e3,lim:450},PEEK:{name:'PEEK',E:3.6e3,lim:80}};
 const SCREW_LIM = 500;
+// ---------- screw design ----------
+// core = inner diameter in mm, pitch = thread spacing in mm, shape 'cyl' or 'con'. Left out, a screw has a core of 70% of its outer diameter
+const HEADS={mono:'Fixed angle (monoaxial)',poly:'Polyaxial',uni:'Uniplanar'};
+const TAPER=.15; // a tapered core is this much thicker at the head and thinner at the tip than the value set
+const pitch0=s=>s.dia<5?2:2.6, pitchOf=s=>s.pitch||pitch0(s);
+const coreOf=s=>s.core?Math.max(.5*s.dia,Math.min(.85*s.dia,s.core)):.7*s.dia;
+const coreAt=(s,x)=>s.shape==='con'?Math.min(.95*s.dia,coreOf(s)*(1+TAPER*(1-2*x/s.len))):coreOf(s); // x mm from the head end
+// how well the thread grips: thread shape factor of Chapman 1996, 0.5 + 0.577 x depth / pitch, against the same screw with the usual core
+const tsf=(s,c,p)=>.5+.57735*(s.dia-c)/2/p;
+// thread spacing is left out on purpose: published pull-out tests disagree about it, see verification/SCREWS.md
+const grip=s=>s.core?tsf(s,coreOf(s),pitch0(s))/tsf(s,.7*s.dia,pitch0(s)):1;
+const headOf=(st,s)=>s.head||st.head;
 const LOADS = {lying:{name:'Lying',P:100,M:0},standing:{name:'Standing',P:400,M:1},walking:{name:'Walking',P:500,M:2},bending:{name:'Bending or stairs',P:900,M:6}};
 const NEURO = {intact:['Intact',0],root:['Root injury',2],complete:['Complete cord injury',2],incomplete:['Incomplete cord injury',3],cauda:['Cauda equina',3]};
 
@@ -93,18 +135,18 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 // ---------- geometry ----------
 // the channel a screw follows: measured pedicle, listed channel, or generic pedicle
-function channel(li,side){const v=L[li], pd=v.ped&&v.ped[side]; if(pd)return {...pd,pa:v.pa,ca:0}; if(v.sc)return v.sc;
+function channel(li,side,s){const v=L[li], tq=!v.mesh&&techOf(v.n,s); if(tq&&tq.q)return tq.q(side); const pd=v.ped&&v.ped[side]; if(pd)return {...pd,pa:v.pa,ca:0}; if(v.sc)return v.sc;
  return {x:v.cw+v.pw/2,y:v.n==='S1'?2:v.h*.18,z:-v.d/2-5,w:v.pw,h:v.ph,back:v.n==='S1'?14:16,pa:v.pa,ca:0};}
 const aim=(sg,a,c)=>[-sg*Math.sin(a*D2R)*Math.cos(c*D2R),Math.sin(c*D2R),Math.cos(a*D2R)*Math.cos(c*D2R)];
 function screwGeom(li, side, s){ // in the vertebra's own frame
- const q=channel(li,side), sg=side==='L'?1:-1, iso=[sg*q.x,q.y,q.z];
+ const q=channel(li,side,s), sg=side==='L'?1:-1, iso=[sg*q.x,q.y,q.z];
  const home=sub(iso,mul(aim(sg,q.pa,q.ca),q.back)), entry=add(home,[sg*(s.ex||0),s.ey||0,s.ez||0]); // ex + = entry further out, ey + = higher, ez + = deeper
  const dir=unit(aim(sg,q.pa+(s.dm||0),q.ca+(s.ds||0)));     // dm + = more medial, ds + = more cranial
  const head=sub(entry,mul(dir,7*size(li))), tip=add(entry,mul(dir,s.len));
  return {entry,dir,head,tip,iso,home,px:q.x,py:q.y,back:q.back};
 }
 // the reverse: settings that put a screw's entry and tip at two chosen points
-function fromEnds(li,side,s,E,T){const q=channel(li,side), sg=side==='L'?1:-1, g=screwGeom(li,side,s), o=sub(E,g.home), w=sub(T,E), n=len(w), r1=x=>Math.round(x*10)/10; if(n<1)return {...s};
+function fromEnds(li,side,s,E,T){const q=channel(li,side,s), sg=side==='L'?1:-1, g=screwGeom(li,side,s), o=sub(E,g.home), w=sub(T,E), n=len(w), r1=x=>Math.round(x*10)/10; if(n<1)return {...s};
  const d=mul(w,1/n), c=Math.asin(clamp(d[1],-1,1))*R2D, a=Math.atan2(-sg*d[0],d[2])*R2D;
  return {...s,len:Math.round(clamp(n,6,90)),dm:r1(a-q.pa),ds:r1(c-q.ca),ex:r1(sg*o[0]),ey:r1(o[1]),ez:r1(o[2])};}
 // crossings of a line with drawn bone, as distances along the line
@@ -115,18 +157,29 @@ function crossings(M,o,d,shift){const P=M.pos,I=M.idx,a=unit(cross(Math.abs(d[1]
   const D=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(Math.abs(D)<1e-12)continue;const m=(-ax*(cy-ay)+(cx-ax)*ay)/D,n=(-(bx-ax)*ay+ax*(by-ay))/D;if(m<0||n<0||m+n>1)continue;out.push(pz[A]+m*(pz[B]-pz[A])+n*(pz[C]-pz[A]));}
  return out.sort((x,y)=>x-y);}
 const boneOf=li=>{const v=L[li];return v.mesh?{pos:v.rest||v.mesh.pos,idx:v.mesh.idx}:solids[v.n]||null;};
+// where a neighbour sits in the frame of vertebra li, in the normal spine
+function beside(li,m){const up=m>li,u=L[up?m:li],lo=L[up?li:m],R=rx(-u.lord*D2R),p=add([0,lo.h/2+u.disc/2,0],mv(R,[0,u.disc/2+u.h/2,0]));return up?{to:q=>mtv(R,sub(q,p)),dir:d=>mtv(R,d),out:q=>add(p,mv(R,q))}:{to:q=>add(p,mv(R,q)),dir:d=>mv(R,d),out:q=>mtv(R,sub(q,p))};}
+// the stretches of a line, from its start, that lie in bone: this vertebra and, for a screw across a joint, the neighbour it enters. Gaps under g mm are joined
+function boneRuns(li,s,o,d,shift,g){const M=boneOf(li),m=mateOf(li,s);if(!M)return null;const iv=c=>{const a=[];if(c.length%2)return null;for(let i=0;i<c.length;i+=2)a.push([c[i],c[i+1]]);return a;};
+ let a=iv(crossings(M,o,d,shift));if(!a)return null;if(m>=0){const N=boneOf(m);if(!N)return null;const k=beside(li,m),b=iv(crossings(N,k.to(o),k.dir(d),shift));if(!b)return null;a=a.concat(b).sort((x,y)=>x[0]-y[0]);}
+ const r=[];for(const q of a){const l=r[r.length-1];if(l&&q[0]-l[1]<g)l[1]=Math.max(l[1],q[1]);else r.push(q.slice());}return r;}
 // how much of the screw's axis lies outside bone, once it has gone in; and where the outer surface is
-function pathOf(li,side,s){const M=boneOf(li); if(!M)return null; const g=screwGeom(li,side,s), c=crossings(M,sub(g.entry,mul(g.dir,60)),g.dir).map(t=>t-60); if(c.length%2)return null;
- const iv=[];for(let i=0;i<c.length;i+=2)iv.push([c[i],c[i+1]]); const hit=iv.filter(q=>q[1]>-2&&q[0]<s.len); if(!hit.length)return {inBone:0,out:s.len,surface:null};
+function pathOf(li,side,s){const M=boneOf(li); if(!M)return null; const g=screwGeom(li,side,s); let iv=[];
+ if(s.tech){iv=boneRuns(li,s,sub(g.entry,mul(g.dir,60)),g.dir,null,mateOf(li,s)>=0?4:.01);if(!iv)return null;iv=iv.map(q=>[q[0]-60,q[1]-60]);}
+ else{const c=crossings(M,sub(g.entry,mul(g.dir,60)),g.dir).map(t=>t-60); if(c.length%2)return null;for(let i=0;i<c.length;i+=2)iv.push([c[i],c[i+1]]);}
+ const hit=iv.filter(q=>q[1]>-2&&q[0]<s.len); if(!hit.length)return {inBone:0,out:s.len,surface:null};
  let inBone=0;for(const q of hit)inBone+=Math.max(0,Math.min(s.len,q[1])-Math.max(0,q[0])); const first=Math.max(0,hit[0][0]);
  return {inBone,out:s.len-first-inBone,surface:hit[0][0]};}
 // how long a screw can be before it leaves the body, and through which wall
-function room(li, side, s){const v=L[li], key=[side,s.dia,s.dm||0,s.ds||0,s.ex||0,s.ey||0,s.ez||0,solids[v.n]?1:0].join(), memo=v.room||(v.room={}); if(memo[key])return memo[key];
+function room(li, side, s){const v=L[li], key=[side,s.dia,s.dm||0,s.ds||0,s.ex||0,s.ey||0,s.ez||0,solids[v.n]?1:0,s.tech||''].join(), memo=v.room||(v.room={}); if(memo[key])return memo[key];
  const g=screwGeom(li,side,s), at=t=>add(g.entry,mul(g.dir,t)); let best={max:Infinity,wall:'front'};
+ if(s.tech){const q=channel(li,side,s),mt=mateOf(li,s);let mx=Infinity;if(boneOf(li)&&(mt<0||boneOf(mt))){const f=.3*s.dia; // the shortest way out among the axis and eight lines along the core
+   for(let k=-1;k<8;k++){const iv=boneRuns(li,s,sub(g.entry,mul(g.dir,60)),g.dir,k<0?null:[f*Math.cos(k*Math.PI/4),f*Math.sin(k*Math.PI/4)],mt>=0?4:1.2);if(!iv)continue;const h=iv.map(w=>[w[0]-60,w[1]-60]).find(w=>w[1]>Math.min(q.back,s.len*.5)&&w[0]<s.len);mx=Math.min(mx,h?h[1]:q.back);}}
+  else mx=q.len+3;return memo[key]={max:mx,wall:'far'};}
  const bone=boneOf(li); if(!bone&&v.sc)return memo[key]={max:v.sc.back*2+(v.sc.name==='pedicle'?6:0),wall:'front'};
  if(!bone){for(let t=20;t<90;t+=.5){const p=at(t);if(p[2]>0&&Math.hypot(p[0]/(v.w/2),p[2]/(v.d/2))>1){best={max:t-.5,wall:Math.abs(p[0])/v.w>p[2]/v.d?'side':'front'};break;}}return memo[key]=best;}
  // scanned bone: follow the screw's axis and eight lines along its solid core to where they come out
- const P=bone.pos, I=bone.idx, t0=v.sc&&!v.mesh?Math.max(0,(g.iso[2]-g.entry[2])/Math.max(.15,g.dir[2])):(4-v.d/2-g.entry[2])/g.dir[2], a=unit(cross([0,1,0],g.dir)), b=cross(g.dir,a), r=.35*s.dia; // the core must stay inside; threads may bite into the cortex
+ const P=bone.pos, I=bone.idx, t0=v.sc&&!v.mesh?Math.max(0,(g.iso[2]-g.entry[2])/Math.max(.15,g.dir[2])):(4-v.d/2-g.entry[2])/g.dir[2], a=unit(cross([0,1,0],g.dir)), b=cross(g.dir,a), r=coreOf(s)/2; // the core must stay inside; threads may bite into the cortex
  const rays=[[0,0]];for(let k=0;k<8;k++)rays.push([r*Math.cos(k*Math.PI/4),r*Math.sin(k*Math.PI/4)]);
  const hit=rays.map(()=>[]);
  for(let i=0;i<I.length;i+=3){const q=[0,1,2].map(k=>{const j=3*I[i+k],w=sub([P[j],P[j+1],P[j+2]],g.entry);return [dot(w,a),dot(w,b),dot(w,g.dir)];}),[A,B,C]=q;
@@ -141,20 +194,22 @@ function room(li, side, s){const v=L[li], key=[side,s.dia,s.dm||0,s.ds||0,s.ex||
 // longest stock length, in 5 mm steps, that stays 2 mm inside the far wall
 const fitLen=(li,side,s,want)=>{const c=neck(li),m=room(li,side,s).max-(c?1:2),step=c?2:5,low=c?6:L[li].h<17.6?20:25;let l=want;while(l-step>=low&&l>m)l-=step;return l;};
 function checkScrew(li, side, s){
- const v=L[li], g=screwGeom(li,side,s), sg=side==='L'?1:-1, pd=channel(li,side);
- const t=(g.iso[2]-g.entry[2])/Math.max(.15,g.dir[2]), p=add(g.entry,mul(g.dir,t));
- const ox=(p[0]-g.iso[0])*sg, oy=p[1]-g.iso[1];             // ox + lateral
+ const v=L[li], g=screwGeom(li,side,s), sg=side==='L'?1:-1, pd=channel(li,side,s);
+ let ox,oy;
+ if(s.tech){const n=aim(sg,pd.pa,pd.ca),a=unit(cross([0,1,0],n)),b=cross(n,a),t=dot(sub(g.iso,g.entry),n)/Math.max(.15,dot(g.dir,n)),w=sub(add(g.entry,mul(g.dir,t)),g.iso);ox=dot(w,a)*sg;oy=dot(w,b);} // measured across the channel itself, which may run far from front to back
+ else{const t=(g.iso[2]-g.entry[2])/Math.max(.15,g.dir[2]), p=add(g.entry,mul(g.dir,t));ox=(p[0]-g.iso[0])*sg;oy=p[1]-g.iso[1];}             // ox + lateral
  const wx=Math.abs(ox)+s.dia/2-pd.w/2, wy=Math.abs(oy)+s.dia/2-pd.h/2;
  const br=Math.max(0,wx,wy);
- const where=br<=0?'':wx>=wy?(Math.abs(ox)<.3?'both walls':ox>0?'lateral':'medial'):(oy>0?'cranial':'caudal');
+ const where=br<=0?'':pd.thin&&wx>=wy?(ox>0?'outer':'canal side'):wx>=wy?(Math.abs(ox)<.3?'both walls':ox>0?'lateral':'medial'):(oy>0?'cranial':'caudal');
  const rm=room(li,side,s), ant=s.len>rm.max;
  const grade=br<=0?'A':br<2?'B':br<4?'C':br<6?'D':'E';
- return {breach:br,where,grade,anterior:ant,wall:rm.wall,max:rm.max,fill:s.dia/pd.w};
+ return {breach:br,where,grade,hold:s.tech?pd.hold:1,anterior:ant,wall:rm.wall,max:rm.max,fill:s.dia/pd.w};
 }
 const AIM_MAX=12;
 // move the entry sideways, to the nearest 0.5 mm, so that the aimed screw still crosses the middle of the pedicle
 function converge(li,side,s){const v=L[li],pd=v.ped&&v.ped[side],back=pd?pd.back:v.n==='S1'?14:16,a=v.pa*D2R;return {...s,ex:Math.round(2*back*Math.cos(a)*(Math.tan(a+(s.dm||0)*D2R)-Math.tan(a)))/2};}
-function defaultScrew(li,side){const v=L[li];
+function defaultScrew(li,side,tech){const v=L[li];
+ if(tech&&TECH[v.n]&&TECH[v.n][tech]){const s={tech,dia:3.5,len:0,dm:0,ds:0,ex:0,ey:0,ez:0,cem:false},q=channel(li,side||'L',s);s.len=q.len;if(side)s.len=fitLen(li,side,s,s.len);return s;}
  const dia=clamp(Math.floor((v.pw-1)*2)/2,4.5,['S1','L5','L4','L3'].includes(v.n)?7:6.5), ln={S1:40,L5:50,L4:50,L3:50,L2:50,L1:45,T12:45,T11:40,T10:40,T3:30,T2:30,T1:30}[v.n]||35;
  const s={dia:v.sc?v.sc.dia:dia,len:v.sc?v.sc.len:ln,dm:0,ds:0,ex:0,ey:0,ez:0,cem:false}; if(!side)return s;
  // T11 and T12 pedicles point almost straight ahead, so a screw along them meets the side of the waist: converge, by the least that allows the usual length
@@ -201,6 +256,50 @@ const cobb=(B,hi,lo)=>{const a=mid(B,hi).R,z=mtv(mid(B,lo).R,[a[2],a[5],a[8]]);r
 // sideways tilt, seen in the front view of the lower vertebra; + when the upper one leans to the patient's right
 const lean=(B,hi,lo)=>{const a=mid(B,hi).R,x=mtv(mid(B,lo).R,[a[0],a[3],a[6]]);return Math.atan2(x[1],x[0])*R2D;};
 
+// ---------- front of the spine ----------
+// the bodies a front construct holds, and how it sits: 'front' in the neck and T1 to T3, on the left side of the body lower down
+const DISCY={B2L:1,B3:1,C:1}; // injuries that can leave the vertebra below able to hold screws
+function front(st){const f=IX[st.level],t=typeOf(st.type),s=st.support;if(s!=='cage'&&s!=='disc')return null;
+ if(t.na){const c2=st.level==='C2';return s==='disc'&&neck(f)&&st.level!=='C1'&&(c2?f>0:f+1<L.length)?{kind:'disc',lo:c2?f-1:f,hi:c2?f:f+1,joint:c2?f:f+1,style:'front',plate:!!st.plate}:null;} // drawn only; in C2 fractures the disc below C2 is the injured one
+ const lo=s==='cage'?f-1:f,hi=f+1;if(lo<0||hi>=L.length)return null;
+ return {kind:s,lo,hi,joint:hi,style:neck(f)||['T1','T2','T3'].includes(st.level)?'front':'side',plate:!!st.plate&&L[lo].n!=='S1'};}
+// one end of the plate: where it sits on the body, its two screws and its size, in the frame of the vertebra
+// an injury of one disc and its ligaments: motion is judged at that joint alone, not averaged with the sound one below
+const jointOnly=st=>!!DISCY[st.type]&&(st.joint!==undefined?st.joint:st.frac.com<=15||st.support==='disc');
+function plateEnd(li,style){const v=L[li];if(style==='front')return {p:[0,0,v.d/2+1.4],ax:[0,0,-1],ex:[1,0,0],e:5.5,dia:4,len:Math.min(14,Math.floor(v.d)-2),b:16,t:2.3};
+ return {p:[v.w/2+2.5,0,-1],ax:[-1,0,0],ex:[0,0,-1],e:7,dia:v.reg==='l'?6.5:5.5,len:Math.round(v.w/5)*5-5,b:20,t:4.5};}
+const FK=.11, FT=.25, FJ=.3; // front screws turn and shift in the bone more than pedicle screws do, and so do screws across a joint; set against published plate and transfacet tests, see verification/FRONT.md
+function frontPlate(st,G,B,n0){const F=front(st),X=[],S=[];if(!F||!F.plate)return {X,S};const bf=st.bmd/.9,H=[];
+ for(const li of [F.lo,F.hi]){const bi=B.findIndex(b=>b.kind==='v'&&b.li===li),q=plateEnd(li,F.style),R=B[bi].R,p=add(B[bi].p,mv(R,q.p)),x=mv(R,q.ex),y=mv(R,[0,1,0]),z=mv(R,mul(q.ax,-1)),kb=6*NMDEG*bf*(q.dia/6)*(q.len/40)*FK;
+  X.push({kind:'plate',li,p,R});H.push({li,p,id:n0+X.length-1});
+  S.push({kind:'fscrew',a:bi,b:n0+X.length-1,li,c:add(p,mv(R,mul(q.ax,4))),R:cols(x,y,z),q,D:[800*bf*FT,800*bf*FT,2000*bf*FT,2*kb,2*kb+2000*bf*q.e**2*FT,2*kb+800*bf*q.e**2*FT]});}
+ const q=plateEnd(F.lo,F.style),E=110e3,ax=sub(H[1].p,H[0].p),Ln=len(ax),y=unit(ax),x0=mv(B[S[0].a].R,q.ex),z=unit(cross(x0,y)),x=cross(y,z),Ix=q.b*q.t**3/12,Iz=q.t*q.b**3/12,A=q.b*q.t;
+ S.push({kind:'fplate',a:H[0].id,b:H[1].id,lo:F.lo,hi:F.hi,Ln,c:mul(add(H[0].p,H[1].p),.5),R:cols(x,y,z),q,D:[12*E*Iz/Ln**3,E*A/Ln,12*E*Ix/Ln**3,E*Ix/Ln,E/2.6*q.b*q.t**3/3/Ln,E*Iz/Ln]});
+ return {X,S};}
+// graft or cage against an endplate. It pushes but cannot pull, so in each test it bears at the edge that closes; under daily load it bears across its face
+function contact(j,mode){const v=L[j.li-1],s=neck(j.li)?1:2,o=mode===0?[0,0,.33*v.d]:mode===1?[0,0,-.33*v.d]:mode===2?[-.33*v.w,0,0]:[0,0,0],kr=(mode<0?1*s*s:.08*s*s)*NMDEG;
+ return {...j,c:add(j.c,mv(j.R,o)),D:[150*s,1500*s,150*s,kr,mode===3?.12*s*s*NMDEG:kr,kr]};}
+
+// ---------- implants that are drawn but never calculated ----------
+// each: entry and tip in the frame of the level it starts from, for the left side. mid = in the midline. rod = its head joins the rod on that side
+const EXTRA={
+ odo1:{name:'One front screw up the peg',at:'C2',list:[{mid:1,e:[0,-7.8,6.9],to:[0,18,1],len:28,dia:4}],lag:1},
+ odo2:{name:'Two front screws up the peg',at:'C2',list:[{e:[3,-7.8,6.7],to:[2.1,17,1.5],len:27,dia:3.5}],lag:1},
+ c1bar:{name:'Bar behind C1',at:'C1',list:[]},
+ is:{name:'Iliosacral screws into S1',at:'S1',list:[{e:[76,-1,-20],to:[0,-8,-13],len:74,dia:7}],lag:1},
+ s2ai:{name:'S2-alar-iliac screws',at:'S1',rod:1,list:[{e:[27,-37,-41],to:[53,-48,-11.8],len:55,dia:8}]},
+ iliac:{name:'Iliac screws',at:'S1',rod:1,list:[{e:[40,-30,-70],to:[74.2,-30,24],len:90,dia:8}]}
+};
+function extras(st){const o=[];for(const k of st.ex||[]){const t=EXTRA[k];if(!t||t.at!==st.level||!typeOf(st.type).na)continue;for(const q of t.list)for(const sg of q.mid?[1]:[1,-1]){const m=p=>[sg*p[0],p[1],p[2]],e=m(q.e),d=unit(sub(m(q.to),e));o.push({k,side:q.mid?'':sg>0?'L':'R',entry:e,dir:d,tip:add(e,mul(d,q.len)),len:q.len,dia:q.dia,lag:!!t.lag,rod:!!t.rod});}}return o;}
+// what an approach needs: the region it covers and its implants
+function plan(st,d){const f0=NAMES.indexOf(st.level);let hi=NAMES.indexOf(st.top),lo=NAMES.indexOf(st.bot);const need=n=>{const i=NAMES.indexOf(n);hi=Math.max(hi,i);lo=Math.min(lo,i);};
+ for(const n in d.lv||{})need(n);if(d.rel){hi=Math.max(hi,Math.min(NAMES.length-1,f0+d.rel[0]));lo=Math.min(lo,Math.max(0,f0-d.rel[1]));}if(d.facet||d.sup==='disc'||d.sup==='cage'){hi=Math.max(hi,f0+1);lo=Math.min(lo,Math.max(0,f0-1));}
+ return {top:NAMES[hi],bot:NAMES[lo],support:d.sup||'none',plate:!!d.plate,ex:(d.ex||[]).slice(),
+  screws(){const s={},put=(n,t)=>{for(const q of 'LR')s[n+q]=defaultScrew(IX[n],q,t&&TECH[n]&&TECH[n][t]?t:'');};const f=IX[st.level];
+   if(d.rel){for(let k=1;k<=d.rel[0];k++)if(f+k<L.length)put(L[f+k].n,d.t);for(let k=1;k<=d.rel[1];k++)if(f-k>=0)put(L[f-k].n,d.t);if(d.rel[2])Object.assign(s,Object.fromEntries('LR'.split('').map(q=>[st.level+q,{...defaultScrew(f,q),len:Math.min(40,defaultScrew(f,q).len)}])));}
+   if(d.facet)for(const i of [f+1,f])if(L[i]&&TECH[L[i].n]&&TECH[L[i].n].facet)put(L[i].n,'facet');
+   for(const n in d.lv||{})put(n,d.lv[n]);return s;}};}
+
 // ---------- finite elements ----------
 function cholesky(K,n){for(let j=0;j<n;j++){let s=K[j*n+j];for(let k=0;k<j;k++)s-=K[j*n+k]**2;
   if(!(s>0))throw new Error('Model is not solvable for this construct');
@@ -226,11 +325,12 @@ function springs(st, G, mode, stage){ // mode 0 flex,1 ext,2 lateral,3 axial; st
    let ka=lg(6000,60)*(nk?.5:1), kr=lg(150,.25)*NMDEG*(nk?.2:1), ks=lg(3000,40)*(nk?.5:1), sh=0;
    if(inj)sh=-(L[f].d/2)*.7*s*clamp((fr.ant-fr.post)/40,0,1);
    if(sup==='cement'){ka=Math.max(ka,1200);kr=Math.max(kr,12*NMDEG);ks=Math.max(ks,500);sh*=.3;}
-   if(sup==='cage'){ka=Math.max(ka,3000);kr=Math.max(kr,20*NMDEG);ks=Math.max(ks,600);sh=0;}
+   if(sup==='cage'){ka=2e4;kr=400*NMDEG;ks=5e3;sh=0;} // the cage itself is rigid; it can move against the endplates
    out.push({...j,c:add(j.c,mv(j.R,[0,0,sh])),D:[ks,ka,ks,kr,kr,kr]});continue;}
   const v=L[j.li], r=v.rom, k=(m)=>(v.mo||10)/r[m]*NMDEG;
   const sag=mode===1?1:0, above=j.li===f+1, below=j.li===f;
   if(j.kind==='disc'){
+   if(stage==='load'&&(st.support==='cage'&&(above||below)||st.support==='disc'&&above)){out.push(contact(j,mode));continue;}
    let q=1; if(inj&&above)q=dk[0]; if(inj&&below)q=dk[1];
    if(st.type==='B3'&&inj&&above)q=mode===1?.05:.5;          // anterior band torn: opens in extension
    const lum=v.reg==='l'?1:v.reg==='c'?.6:1.3;
@@ -244,6 +344,8 @@ function springs(st, G, mode, stage){ // mode 0 flex,1 ext,2 lateral,3 axial; st
  if(stage==='reduce')for(const s of out)s.D=s.D.map(x=>x*.3);
  return out;
 }
+// a side where every screw crosses a joint needs no rod
+const rodded=(st,side)=>L.some((v,i)=>st.screws[v.n+side]&&mateOf(i,st.screws[v.n+side])<0);
 function implants(st, G, B){ // screw heads become extra bodies; returns extra bodies and springs
  const X=[], S=[], heads={L:[],R:[]}, bf0=st.bmd/.9;
  for(const side of 'LR')G.B.forEach((b,bi)=>{ if(b.kind!=='v')return;
@@ -251,14 +353,17 @@ function implants(st, G, B){ // screw heads become extra bodies; returns extra b
   const g=screwGeom(b.li,side,s), w=q=>add(B[bi].p,mv(B[bi].R,q));
   const dir=mv(B[bi].R,g.dir), up=mv(B[bi].R,[0,1,0]), xx=unit(cross(up,dir)), yy=cross(dir,xx);
   const id=G.B.length+X.length; X.push({kind:'head',li:b.li,side,p:w(g.head),R:B[bi].R,on:bi});
-  const bf=bf0*(s.cem?1.6:1), core=.7*s.dia, I=Math.PI*core**4/64, ck=checkScrew(b.li,side,s);
+  const bf=bf0*(s.cem?1.6:1), core=coreAt(s,5), I=Math.PI*core**4/64, ck=checkScrew(b.li,side,s);
   const hold=clamp(1-ck.breach/6,.3,1);                     // breached screws hold less
   const kb=6*NMDEG*bf*(s.dia/6)*(s.len/40)*hold, ks=110e3*I/12;
-  let kr=1/(1/kb+1/ks); if(st.head==='poly')kr=1/(1/kr+1/(8*NMDEG));
+  const kr=1/(1/kb+1/ks), ball=1/(1/kr+1/(8*NMDEG)), hd=headOf(st,s); // a polyaxial head gives way in every direction, a uniplanar head only from side to side
   S.push({kind:'screw',a:bi,b:id,li:b.li,side,c:w(add(g.entry,mul(g.dir,5))),R:cols(xx,yy,dir),
-   D:[400*bf*hold,400*bf*hold,1000*bf*hold,kr,kr,kr],s,ck,core});
+   D:[400*bf*hold,400*bf*hold,1000*bf*hold,hd==='poly'?ball:kr,hd==='mono'?kr:ball,hd==='poly'?ball:kr],s,ck,core});
+  const m=mateOf(b.li,s);if(m>=0){const mi=B.findIndex(q=>q.kind==='v'&&q.li===m),half=6*NMDEG*bf*(s.dia/6)*(s.len/2/40)*hold*FJ; // a screw across a joint holds two vertebrae at once
+   S.push({kind:'joint',a:mi,b:bi,li:b.li,side,c:w(add(g.entry,mul(g.dir,s.len*.5))),R:cols(xx,yy,dir),D:[300*bf*hold*FJ,300*bf*hold*FJ,500*bf*hold*FJ,half,half,half],s,ck,core});}
   heads[side].push(id);
  });
+ for(const q of 'LR')if(!rodded(st,q))heads[q]=[];
  const m=ROD[st.rod], r=st.rodD/2, A=Math.PI*r*r, I=Math.PI*r**4/4, all=k=>X[k-G.B.length];
  for(const side of 'LR'){const h=heads[side];for(let i=1;i<h.length;i++){
   const a=all(h[i-1]), b=all(h[i]), ax=sub(b.p,a.p), Ln=len(ax), y=unit(ax), z=unit(cross([1,0,0],y)), x=cross(y,z);
@@ -269,7 +374,7 @@ function implants(st, G, B){ // screw heads become extra bodies; returns extra b
   for(const l of [lo,hi])if(l!==undefined){const a=X.findIndex(q=>q.side==='R'&&q.li===l), b=X.findIndex(q=>q.side==='L'&&q.li===l);
    const pa=X[a].p,pb=X[b].p,Ln=len(sub(pb,pa)),y=unit(sub(pb,pa)),z=[0,0,1],x=unit(cross(y,z)),zz=cross(x,y),Ic=Math.PI*2.5**4/4;
    S.push({kind:'cross',a:a+G.B.length,b:b+G.B.length,li:l,Ln,c:mul(add(pa,pb),.5),R:cols(x,y,zz),D:[12*110e3*Ic/Ln**3,110e3*19/Ln,12*110e3*Ic/Ln**3,110e3*Ic/Ln,85e3*Ic/Ln,110e3*Ic/Ln]});}}
- return {X,S};
+ const fp=frontPlate(st,G,B,G.B.length+X.length);return {X:X.concat(fp.X),S:S.concat(fp.S)};
 }
 function assemble(P,S){const N=(P.length-1)*6,K=new Float64Array(N*N);
  for(const s of S){s.M=bmat(P[s.a],P[s.b],s.c,s.R);const ix=[];for(let k=0;k<6;k++)ix.push((s.a-1)*6+k);for(let k=0;k<6;k++)ix.push((s.b-1)*6+k);s.ix=ix;
@@ -305,25 +410,37 @@ function romOf(st, stage, B0, M){ // range of motion across the injured zone (ve
  out.fe=out.flex+out.ext;return out;}
 
 function pullout(s,ck,bmd){ // anchored on 346 N for a 6 x 40 mm screw at 0.39 g/cm2 (Takigawa 2007)
- return 346*Math.pow(bmd/.39,1.5)*(s.dia/6)*(s.len/40)*(s.cem?2.2:1)*clamp(1-ck.breach/6,.3,1);}
+ return 346*Math.pow(bmd/.39,1.5)*(s.dia/6)*(s.len/40)*(s.cem?2.2:1)*clamp(1-ck.breach/6,.3,1)*(ck.hold||1)*grip(s);}
 
 // share of the daily load carried at each part of the spine
 const carry=f=>{const n=L[f].n,k=+n.slice(1);return n[0]==='C'?.2:n[0]==='T'&&k<5?.5:n[0]==='T'&&k<9?.75:1;};
+// a rigid movement in the frame of one vertebra: turn by r (degrees) about the point o, then shift by t
+const D0=[0,0,0], turnOf=m=>m&&m.r?mm(rot([0,m.r[1]*D2R,0]),mm(rx(m.r[0]*D2R),rot([0,0,m.r[2]*D2R]))):I3;
+const shift=(m,p)=>m?add(add(mv(turnOf(m),sub(p,m.o||D0)),m.o||D0),m.t||D0):p;
+const ride=(home,m,b)=>m&&(m.t||m.r)?{...b,p:add(home.p,mv(home.R,shift(m,mtv(home.R,sub(b.p,home.p))))),R:mm(mm(home.R,turnOf(m)),mm([home.R[0],home.R[3],home.R[6],home.R[1],home.R[4],home.R[7],home.R[2],home.R[5],home.R[8]],b.R))}:b;
+// a fracture that is only drawn: the bones are moved as set, the screws are checked against the bone, and nothing is calculated
+function outline(st){const t=typeOf(st.type), f=IX[st.level], m=st.mv||FX.start(st.type), mo=t.move(L[f],m.d,m.a,m.bl), G=stack({...st,frac:{...BLANK}},false), home=mid(G.B,f), up=mo.up||mo.self;
+ const B=G.B.map(b=>b.li>f?ride(home,up,b):b.li===f?ride(home,mo.self,b):b), Fr=front(st), ex=extras(st), any=Object.keys(st.screws).length>0||!!Fr||ex.length>0||(st.ex||[]).includes('c1bar'), screws=[];
+ L.forEach((v,li)=>{for(const side of 'LR'){const s=st.screws[v.n+side];if(s)screws.push({id:v.n+side,li,side,use:0,useBend:0,ck:checkScrew(li,side,s)});}});
+ const ls=[...new Set(screws.map(s=>s.li))], sp=side=>{const a=screws.filter(s=>s.side===side).map(s=>s.li);return a.some(x=>x>f)&&a.some(x=>x<f);};
+ return {na:t,why:t.why,move:mo,home,intact:G.B,pre:B,red:B,loaded:B,bend:()=>B,f,rodSeg:[],screws,any,front:Fr,extras:ex,spans:sp('L')||sp('R'),up:ls.filter(l=>l>f).length,down:ls.filter(l=>l<f).length,index:ls.includes(f),span:ls.length?Math.max(...ls)-Math.min(...ls):0,canal:{pre:0,red:0},verdict:'Not assessed',checks:[],score:null};}
 function solve(st){
- st={...st}; const f=IX[st.level]; st.zone=[Math.max(0,f-1),Math.min(L.length-1,f+1)];
- const [zl,zh]=st.zone, any=Object.keys(st.screws).length>0;
+ if(typeOf(st.type).na)return outline(st);
+ st={...st}; const f=IX[st.level], Fr=front(st), plated=!!(Fr&&Fr.plate); st.zone=[Math.max(0,f-1),Math.min(L.length-1,f+1)];
+ const [zl,zh]=st.zone; st.zone=jointOnly(st)?[f,zh]:st.zone; const any=Object.keys(st.screws).length>0||plated;
  const G0=stack(st,false); st.G=G0; const intact=G0.B;
  const pre=stack({...st,posture:0},true), G=stack(st,true); st.G=G;
- const res={pre:pre.B,intact,f,rodSeg:[],screws:[]};
+ const res={pre:pre.B,intact,f,rodSeg:[],screws:[],front:Fr,frontScrews:[],plate:null};
  // --- 1. reduction: rods are contoured to the planned angle and screws are drawn to them ---
  let red=G.B, s1=null;
- const lv=side=>G.B.filter(b=>b.kind==='v'&&st.screws[L[b.li].n+side]).map(b=>b.li);
- const spans=side=>{const a=lv(side);return a.some(x=>x>f)&&a.some(x=>x<f);};
- res.spans=spans('L')||spans('R');
+ const lv=side=>G.B.filter(b=>b.kind==='v'&&st.screws[L[b.li].n+side]).flatMap(b=>{const m=mateOf(b.li,st.screws[L[b.li].n+side]);return m>=0?[b.li,m]:[b.li];});
+ const whole=DISCY[st.type]&&st.frac.com<=15; // the body below the injured disc is sound enough to be the lower end
+ const spans=side=>{const a=lv(side);return a.some(x=>x>f)&&a.some(x=>x<f||whole&&x===f);};
+ res.spans=spans('L')||spans('R')||plated;
  if(any){
   const imp=implants(st,G,G.B), S=springs(st,G,1,'reduce').concat(imp.S), P=G.B.map(b=>b.p).concat(imp.X.map(b=>b.p));
   const loads=[];
-  for(const side of 'LR'){ if(!spans(side))continue;
+  let led=false;for(const side of 'LR'){ if(Fr||!spans(side)||!rodded(st,side))continue;led=true;
    const near=imp.S.filter(s=>s.kind==='rod'&&s.side===side&&s.hi>=f&&s.lo<=f&&s.hi>s.lo);
    const tot=near.reduce((a,s)=>a+s.Ln,0);
    near.forEach(s=>{const q=s.Ln/tot; s.e0=new Float64Array(6);
@@ -331,13 +448,17 @@ function solve(st){
     const lean=-(st.side||0)*D2R*q, x=mtv(mid(G.B,f).R,sub(s.c,mid(G.B,f).p))[0]; s.e0[5]=lean; s.e0[1]+=lean*x; // sideways: contour both rods, lengthen one side and shorten the other
     if(s.hi>f){const t=mtv(s.R,mv(mid(G.B,f).R,[-st.frac.tlat,0,-st.frac.tap]));s.e0[0]+=t[0];s.e0[2]+=t[2];}});
   }
+  if(!led&&res.spans){ // a cage, or screws without rods: the bones are set by distraction and positioning first, not beyond normal, and the implants then hold them unstressed
+   const room=(cobb(G.B,zh,zl)-cobb(intact,zh,zl)),turn=st.plan>0?Math.min(st.plan,Math.max(0,room)):st.plan; for(const s of S)if(imp.S.includes(s))s.D=s.D.map(x=>x*1e-4);
+   const a=G.B.findIndex(b=>b.kind==='v'&&b.li===(st.support==='disc'||f<1?f:f-1)),b=G.B.findIndex(q=>q.kind==='v'&&q.li===f+1),R=mid(G.B,f).R,k=60*NMDEG;
+   S.push({kind:'tool',a,b,c:mul(add(P[a],P[b]),.5),R,D:[3000,3000,3000,k,k,k],e0:Float64Array.from([-st.frac.tlat,st.distract,-st.frac.tap,-turn*D2R,0,-(st.side||0)*D2R])});}
   const F=assemble(P,S), fv=new Float64Array(F.N);
   for(const s of S)if(s.e0)for(let i=0;i<12;i++)if(s.ix[i]>=0)for(let r=0;r<6;r++)fv[s.ix[i]]+=s.M[r*12+i]*s.D[r]*s.e0[r];
   const u=back(F.K,F.N,fv); red=move(G,G.B,u); s1={S,u};
  }
  res.red=red;
  // --- 2. daily load on the reduced spine ---
- const Gr=rejoin(G,red), imp=implants(st,Gr,red), S=springs(st,Gr,0,'load').concat(imp.S), P=red.map(b=>b.p).concat(imp.X.map(b=>b.p));
+ const Gr=rejoin(G,red), imp=implants(st,Gr,red), S=springs(st,Gr,-1,'load').concat(imp.S), P=red.map(b=>b.p).concat(imp.X.map(b=>b.p));
  const F=assemble(P,S), fv=new Float64Array(F.N), bw=st.weight/75*carry(f), ld=LOADS[st.load], vs=red.map((b,i)=>i).filter(i=>red[i].kind==='v');
  for(let k=1;k<vs.length;k++){const a=vs[k-1],b=vs[k],d=mul(unit(sub(red[a].p,red[b].p)),ld.P*bw);
   for(let i=0;i<3;i++){fv[(b-1)*6+i]+=d[i];if(a)fv[(a-1)*6+i]-=d[i];}}
@@ -346,12 +467,14 @@ function solve(st){
  res.loaded=move(Gr,red,u); res.u=u; res.Gr=Gr;
  // --- implant forces: daily load + half of the reduction force (the rest is assumed to relax) ---
  const m=ROD[st.rod];
- S.forEach((s,i)=>{if(s.kind!=='rod'&&s.kind!=='screw')return;
+ S.forEach((s,i)=>{if(s.kind==='fplate'){const q=force(s,u),g=s.q,e=s.Ln/2,m1=Math.max(Math.abs(q[3]+q[2]*e),Math.abs(q[3]-q[2]*e)),m2=Math.max(Math.abs(q[5]+q[0]*e),Math.abs(q[5]-q[0]*e)),sig=m1/(g.b*g.t**2/6)+m2/(g.t*g.b**2/6)+Math.abs(q[1])/(g.b*g.t);res.plate={stress:sig,use:sig/ROD.Ti.lim,lo:s.lo,hi:s.hi};return;}
+  if(s.kind==='fscrew'){const q=force(s,u),g=s.q,cap=pullout({dia:g.dia,len:g.len},{breach:0},st.bmd),pull=Math.max(0,q[2])/2+Math.abs(q[4])/(2*g.e),shear=Math.hypot(q[0],q[1])/2+Math.abs(q[5])/(2*g.e),capSide=cap*250/346/3;res.frontScrews.push({li:s.li,pull,cap,shear,capSide,use:Math.max(pull/cap,shear/capSide)});return;}
+  if(s.kind!=='rod'&&s.kind!=='screw'&&s.kind!=='joint')return;
   const q=force(s,u); if(s1){const o=s1.S.find(t=>t.kind===s.kind&&t.side===s.side&&(s.kind==='rod'?t.lo===s.lo&&t.hi===s.hi:t.li===s.li));if(o){const g=force(o,s1.u);for(let r=0;r<6;r++)q[r]+=.5*g[r];}}
   if(s.kind==='rod'){let mx=0;for(const e of [-1,1])mx=Math.max(mx,Math.hypot(q[3]+e*q[2]*s.Ln/2,q[5]-e*q[0]*s.Ln/2));
    const sig=mx*s.r/s.I+Math.abs(q[1])/s.A;res.rodSeg.push({side:s.side,lo:s.lo,hi:s.hi,moment:mx/1000,stress:sig,use:sig/m.lim});}
   else{const Z=Math.PI*s.core**3/32, sig=Math.hypot(q[3],q[4])/Z, pull=Math.max(0,-q[2]), cap=pullout(s.s,s.ck,st.bmd), side=Math.hypot(q[0],q[1]), capSide=cap*250/346/3; // 250 N loosened half of 6 x 40 mm screws at 0.39 g/cm2 within 30 cycles (Takigawa 2007); a third is taken as tolerable for repeated load
-   res.screws.push({id:L[s.li].n+s.side,li:s.li,side:s.side,moment:Math.hypot(q[3],q[4])/1000,stress:sig,useBend:sig/SCREW_LIM,pull,cap,shear:side,capSide,usePull:Math.max(pull/cap,side/capSide),ck:s.ck,use:Math.max(sig/SCREW_LIM,pull/cap,side/capSide)});}
+   const z={id:L[s.li].n+s.side,li:s.li,side:s.side,moment:Math.hypot(q[3],q[4])/1000,stress:sig,useBend:sig/SCREW_LIM,pull,cap,shear:side,capSide,usePull:Math.max(pull/cap,side/capSide),ck:s.ck,use:Math.max(sig/SCREW_LIM,pull/cap,side/capSide)},o=res.screws.findIndex(t=>t.id===z.id);if(o<0)res.screws.push(z);else if(z.use>res.screws[o].use)res.screws[o]=z;}
  });
  // --- alignment ---
  const h=(B)=>{const v=L[f], a=mid(B,f), g=B.find(b=>b.kind==='frag'), at=z=>{const t=mtv(a.R,sub(add(g.p,mv(g.R,[0,0,z])),a.p));return (t[1]+v.h/2)/v.h*100;};
@@ -366,14 +489,14 @@ function solve(st){
  // canal: fragment is drawn back by ligamentotaxis when the posterior longitudinal ligament is likely intact
  const gain=clamp((res.h.red.post-res.h.pre.post)/Math.max(4,100-res.h.pre.post),0,1)*.5+clamp(res.correction/20,0,1)*.2;
  const pll=st.type==='C'?.3:st.type==='B2'?.7:1;
- res.canal={pre:st.frac.canal,red:any?st.frac.canal*(1-gain*pll):st.frac.canal};
+ res.canal={pre:st.frac.canal,red:st.support==='cage'?0:any?st.frac.canal*(1-gain*pll):st.frac.canal};
  // --- range of motion, 7.5 Nm pure moments ---
- const M=neck(f)||neck(zh)?1.5:7.5; const key=st.level; romOf.c=romOf.c||{};
+ const M=neck(f)||neck(zh)?1.5:7.5; const key=st.level+st.zone.join(); romOf.c=romOf.c||{};
  res.rom0=romOf.c[key]||(romOf.c[key]=romOf({...st,G:G0},'intact',intact,M));
  res.rom=romOf(st,'load',red,M); res.bend=k=>move(Gr,red,k>=0?res.rom.u.flex:res.rom.u.ext,Math.abs(k));
  res.pct={fe:res.rom.fe/res.rom0.fe*100,lat:res.rom.lat/res.rom0.lat*100,ax:res.rom.ax/res.rom0.ax*100};
  res.maxPct=Math.max(res.pct.fe,res.pct.lat,res.pct.ax);
- res.maxRod=Math.max(0,...res.rodSeg.map(r=>r.use)); res.maxBend=Math.max(0,...res.screws.map(r=>r.useBend)); res.maxPull=Math.max(0,...res.screws.map(r=>r.usePull));
+ res.maxRod=Math.max(0,...res.rodSeg.map(r=>r.use)); res.maxBend=Math.max(0,...res.screws.map(r=>r.useBend)); res.maxPull=Math.max(0,...res.screws.map(r=>r.usePull)); res.maxFront=Math.max(0,...res.frontScrews.map(r=>r.use));
  const ls=[...new Set(res.screws.map(s=>s.li))]; res.span=ls.length?Math.max(...ls)-Math.min(...ls):0;
  res.up=ls.filter(l=>l>f).length; res.down=ls.filter(l=>l<f).length; res.index=ls.includes(f); res.any=any;
  res.score=scores(st,res); res.checks=checks(st,res); 
@@ -389,9 +512,11 @@ function scores(st,r){const t=st.type, fr=st.frac;
  return {name:'TLICS',morph,plc,ne,tlics:tl,advice:tl<=3?'favours non-operative care':tl===4?'either approach':'favours surgery',lsc,ls:lsc[0]+lsc[1]+lsc[2]};}
 function checks(st,r){const lv=(x,a,b)=>x<a?0:x<b?1:2, o=[], p=x=>Math.round(x)+'%';
  // one level above and below a burst: cadaver studies found more motion than this model gives, so it never passes outright
- const loose=r.any&&r.up<=1&&r.down<=1&&!neck(IX[st.level])&&['A3','A4','B2','C'].includes(st.type)&&st.support==='none';
+ const held=st.support==='cement'||st.support==='cage'; // the broken body itself is supported
+ const loose=r.any&&r.up<=1&&r.down<=1&&!neck(IX[st.level])&&['A3','A4','B2','C'].includes(st.type)&&!held;
  o.push({n:'Motion at the fracture',v:p(r.maxPct)+' of intact',s:Math.max(lv(r.maxPct,50,100),loose?1:0),t:loose?'below 50%. Likely underestimated: short constructs moved more in cadavers':'below 50%',core:true});
- if(r.any){
+ if(r.plate){o.push({n:'Front plate stress',v:p(r.plate.use*100)+' of limit',s:lv(r.plate.use,.8,1),t:'below 80%'});o.push({n:'Front screw hold in bone',v:p(r.maxFront*100)+' of capacity',s:lv(r.maxFront,.5,1),t:'below 50%'});}
+ if(r.screws.length){
   o.push({n:'Rod stress',v:p(r.maxRod*100)+' of limit',s:lv(r.maxRod,.8,1),t:'below 80%'});
   o.push({n:'Screw bending',v:p(r.maxBend*100)+' of limit',s:lv(r.maxBend,.8,1),t:'below 80%'});
   o.push({n:'Screw hold in bone',v:p(r.maxPull*100)+' of capacity',s:lv(r.maxPull,.5,1),t:'below 50%'});
@@ -399,19 +524,23 @@ function checks(st,r){const lv=(x,a,b)=>x<a?0:x<b?1:2, o=[], p=x=>Math.round(x)+
  o.push({n:'Settling under load',v:r.loss.toFixed(1)+'°',s:lv(r.loss,3,6),t:'below 3°',core:true});
  o.push({n:'Residual deformity',v:(r.resid>=0?'+':'')+r.resid.toFixed(0)+'° from normal',s:lv(Math.abs(r.resid),10,20),t:'within 10°'});
  {const x=Math.abs(r.lean.red);o.push({n:'Sideways tilt',v:Math.round(x)+'°'+(Math.round(x)?r.lean.red>0?' to the right':' to the left':''),s:lv(x,10,20),t:'below 10°'});}
- if(r.any){const short=r.up<=1&&r.down<=1, hi=r.score.ls>=7&&st.support==='none';
+ if(r.any){const short=r.up<=1&&r.down<=1, hi=r.score.ls>=7&&!held;
   if(r.score.lsc)o.push({n:'Load sharing score',v:r.score.ls+' of 9',s:hi?(short?2:1):0,t:'6 or less, or anterior support'});
   const b=r.screws.reduce((a,s)=>Math.max(a,s.ck.breach),0), an=r.screws.filter(s=>s.ck.anterior);
-  o.push({n:'Screw placement',v:b>0?b.toFixed(1)+' mm breach':an.length?an.map(s=>s.id).join(', ')+' tip out':'contained',s:b>=2?2:b>0||an.length?1:0,t:'no breach'});
+  if(r.screws.length)o.push({n:'Screw placement',v:b>0?b.toFixed(1)+' mm breach':an.length?an.map(s=>s.id).join(', ')+' tip out':'contained',s:b>=2?2:b>0||an.length?1:0,t:'no breach'});
   if(!r.spans)o.push({n:'Construct',v:'does not bridge the fracture',s:2,t:'screws above and below',core:true});
  }
  return o;}
-function compare(st){return [['No fixation',0,0,0],['1 above, 1 below',1,1,0],['1 above, 1 below, plus fracture level',1,1,1],['2 above, 1 below',2,1,0],['2 above, 2 below',2,2,0],['2 above, 2 below, plus fracture level',2,2,1],['3 above, 3 below',3,3,0]]
- .filter(c=>IX[st.level]+c[1]<L.length&&IX[st.level]-c[2]>=0).map(c=>{const s=construct(st.level,c[1],c[2],c[3]);
-  return {name:c[0],up:c[1],down:c[2],index:!!c[3],r:solve({...st,screws:s})};});}
-function initial(){const t=TYPES.A4;return {top:'T6',bot:'S1',level:'L1',type:'A4',frac:pick(t),neuro:'intact',posture:20,plan:15,side:0,distract:2,screws:construct('L1',2,2,false),head:'mono',rod:'Ti',rodD:5.5,cross:false,support:'none',lami:false,bmd:1.0,weight:75,load:'walking'};}
-const pick=t=>({ant:t.ant,post:t.post,com:t.com,app:t.app,canal:t.canal,plc:t.plc,ky:t.ky,tap:t.tap,tlat:t.tlat});
+function compare(st){if(typeOf(st.type).na)return [];const body=st.support==='cement'?'cement':'none', f=IX[st.level], sound=DISCY[st.type]&&(st.frac.com<=15||st.support==='disc'), sup=sound?'disc':'cage', word=sound?'disc cage':'body cage', fits=front({...st,support:sup,plate:true});
+ const rows=[['No fixation',0,0,0],['1 above, 1 below',1,1,0],['1 above, 1 below, plus fracture level',1,1,1],['2 above, 1 below',2,1,0],['2 above, 2 below',2,2,0],['2 above, 2 below, plus fracture level',2,2,1],['3 above, 3 below',3,3,0]]
+ .map(c=>[...c,body,false]);
+ if(fits){if(fits.plate)rows.push([`Front only: ${word} and plate`,0,0,0,sup,true]);rows.push([`Front and back: ${word}, 1 above, 1 below`,1,1,0,sup,false]);if(fits.plate)rows.push([`Front and back: ${word} and plate, 1 above, 1 below`,1,1,0,sup,true]);rows.push([`Front and back: ${word}, 2 above, 2 below`,2,2,0,sup,false]);}
+ return rows.filter(c=>f+c[1]<L.length&&f-c[2]>=0).map(c=>{const s=construct(st.level,c[1],c[2],c[3]);
+  return {name:c[0],up:c[1],down:c[2],index:!!c[3],support:c[4],plate:c[5],r:solve({...st,screws:s,support:c[4],plate:c[5],ex:[],joint:!!sound})};});}
+function initial(){const t=TYPES.A4;return {top:'T6',bot:'S1',level:'L1',type:'A4',frac:pick(t),neuro:'intact',posture:20,plan:15,side:0,distract:2,screws:construct('L1',2,2,false),head:'mono',rod:'Ti',rodD:5.5,cross:false,support:'none',plate:false,ex:[],lami:false,bmd:1.0,weight:75,load:'walking'};}
+const BLANK={ant:0,post:0,com:0,app:1,canal:0,plc:0,ky:0,tap:0,tlat:0};
+const pick=t=>t.na?{...BLANK}:({ant:t.ant,post:t.post,com:t.com,app:t.app,canal:t.canal,plc:t.plc,ky:t.ky,tap:t.tap,tlat:t.tlat});
 setRange('T6','S1');
-root.Spine={L,ALL,NAMES,base,solids,setRange,range:()=>range,breakable,neck,size,channel,fromEnds,pathOf,crossings,boneOf,setPatient,IX,TYPES,ROD,LOADS,NEURO,FRACTURABLE,SCREW_LIM,solve,compare,construct,cobb,defaultScrew,converge,fitLen,screwGeom,checkScrew,initial,pick,stack,mid,v:{add,sub,mul,mv,mtv,unit,cross,len,dot,mm,rot}};
+root.Spine={HEADS,coreOf,coreAt,pitchOf,pitch0,grip,headOf,pullout,EXTRA,extras,plan,front,jointOnly,plateEnd,rodded,TECH,techs,techOf,mateOf,beside,L,ALL,NAMES,base,solids,setRange,range:()=>range,breakable,assessable,typesAt,typeOf,firstType,startMove:FX.start,shift,turnOf,neck,size,channel,fromEnds,pathOf,crossings,boneOf,setPatient,IX,TYPES,ROD,LOADS,NEURO,FRACTURABLE,SCREW_LIM,solve,compare,construct,cobb,defaultScrew,converge,fitLen,screwGeom,checkScrew,initial,pick,stack,mid,v:{add,sub,mul,mv,mtv,unit,cross,len,dot,mm,rot}};
 if(typeof module!=='undefined')module.exports=root.Spine;
 })(typeof window!=='undefined'?window:globalThis);
