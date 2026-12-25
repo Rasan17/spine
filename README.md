@@ -1,6 +1,6 @@
 # Spine fixation studio
 
-Version 1.2.1, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
+Version 1.2.2, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
 
 **Open the app: https://rasan17.github.io/spine/**
 
@@ -46,4 +46,4 @@ Rods are coloured by stress and screws by bending stress, as a share of the assu
 | Pan | Right-button drag, or Shift and drag | Shift or ⌘ and drag | Two fingers together |
 | Zoom | Scroll wheel | Two fingers up or down, or pinch | Pinch |
 
-The How to move button in the app shows the same guide.
+Centre brings the fracture back to the middle and keeps the angle and zoom. Fit all shows the whole spine. The How to move button in the app shows the same guide.

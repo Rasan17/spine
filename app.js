@@ -212,6 +212,8 @@ function camera(k,all){const f=S.mid(res.intact,IX[st.level]).p,d=DIR[k],n=Math.
  if(k==='top'){c=[0,b[1]-10,(a[2]+b[2])/2-10];dist=430/Math.min(1,cam.aspect);} // looking down from above the highest level, with the front at the top of the screen
  ctl.target.set(...c);cam.position.set(c[0]+d[0]/n*dist,c[1]+d[1]/n*dist,c[2]+d[2]/n*dist);ctl.update();dirty=true;}
 $('camAll').onclick=()=>camera(lastCam,true);
+// slide the fracture back to the middle: camera and target move together, so angle and zoom stay as they are
+$('camMid').onclick=()=>{const d=v3(S.mid(shown,IX[st.level]).p).add(new T.Vector3(0,-4,-10)).sub(ctl.target);ctl.target.add(d);cam.position.add(d);ctl.update();dirty=true;};
 // close in on one vertebra without turning the view
 function focusOn(n){const li=IX[n],k=S.size(li),p=v3(S.mid(shown,li).p).add(new T.Vector3(0,0,-12*k)),d=cam.position.clone().sub(ctl.target).normalize();ctl.target.copy(p);cam.position.copy(p).addScaledVector(d,Math.max(140,290*k)/Math.min(1,cam.aspect));ctl.update();dirty=true;}
 
@@ -414,7 +416,7 @@ function ui(){
  const sc=res.score;$('scores').innerHTML=`<tr><td>${sc.name}</td><td>${sc.morph} + ${sc.plc} + ${sc.ne}</td><td><b>${sc.tlics}</b></td><td>${sc.advice}</td></tr>`+(sc.lsc?`<tr><td>Load sharing</td><td>${sc.lsc.join(' + ')}</td><td><b>${sc.ls}</b></td><td>${sc.ls>=7?'short posterior fixation alone at risk':'posterior fixation reasonable'}</td></tr>`:'');
  $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any;return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.any?r.span:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.any?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.any?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
 }
-const VERSION='1.2.1',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
+const VERSION='1.2.2',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
 {const e=$('top0'),fit=()=>document.documentElement.style.setProperty('--head',e.offsetHeight+'px');new ResizeObserver(fit).observe(e);fit();}
 function summary(){const r=res,K=r.k,F=st.frac;return `Spine fixation studio, version ${VERSION}: virtual plan
 ${NOTICE}
