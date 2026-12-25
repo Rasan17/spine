@@ -166,7 +166,10 @@ function pose(B,opt){shown=B;const f=IX[st.level], implants=opt.implants, frag=B
  // implants
  for(const id in screwObj){const li=IX[id.slice(0,-1)],g=S.screwGeom(li,id.slice(-1),st.screws[id]),b=S.mid(B,li),y=v3(V.mv(b.R,g.dir)),o=screwObj[id].g;o.visible=implants;
   const up=v3(V.mv(b.R,[0,1,0])),x=new T.Vector3().crossVectors(y,up).normalize(),z=new T.Vector3().crossVectors(x,y);o.matrix.makeBasis(x,y,z).setPosition(v3(at(b,g.entry)));
-  const mt=id===sel?M.sel:M.ti;o.traverse(c=>{if(c.isMesh&&!c.material.transparent)c.material=mt;});}
+  // the shaft shows bending stress; the head does too, unless the screw is selected
+  const q=view.heat&&implants?res.screws.find(x=>x.id===id):null,mt=q?heatMats[Math.round(Math.min(1.05,q.useBend)*20)]:M.ti;
+  o.traverse(c=>{if(c.isMesh&&!c.material.transparent)c.material=id===sel&&(!q||c.parent!==o)?M.sel:mt;});}
+ $('key').hidden=!(view.heat&&implants&&res.screws.length);$('keysel').hidden=!sel;
  rods.children.slice().forEach(c=>{c.geometry.dispose();rods.remove(c);});crossG.children.slice().forEach(c=>{c.geometry.dispose();crossG.remove(c);});
  if(implants){const heads={};for(const side of 'LR'){const ids=L.map(v=>v.n+side).filter(id=>st.screws[id]);heads[side]=ids;if(ids.length<2)continue;
    const P=ids.map(id=>v3(headAt(B,id))),e=(a,b)=>a.clone().add(a.clone().sub(b).normalize().multiplyScalar(9)),cv=new T.CatmullRomCurve3([e(P[0],P[1]),...P,e(P[P.length-1],P[P.length-2])],false,'centripetal'),N=P.length+1;
@@ -410,7 +413,7 @@ function ui(){
  const sc=res.score;$('scores').innerHTML=`<tr><td>${sc.name}</td><td>${sc.morph} + ${sc.plc} + ${sc.ne}</td><td><b>${sc.tlics}</b></td><td>${sc.advice}</td></tr>`+(sc.lsc?`<tr><td>Load sharing</td><td>${sc.lsc.join(' + ')}</td><td><b>${sc.ls}</b></td><td>${sc.ls>=7?'short posterior fixation alone at risk':'posterior fixation reasonable'}</td></tr>`:'');
  $('cmp').innerHTML=table.map((c,i)=>{const r=c.r,cur=c.up===res.up&&c.down===res.down&&c.index===res.index&&res.any===r.any;return `<tr class="${cur?'cur':''}"><td class="name"><button type="button" data-i="${i}">${c.name}</button></td><td>${r.any?r.span:0}</td><td>${Math.round(r.pct.fe)}%</td><td>${Math.round(r.pct.lat)}%</td><td>${Math.round(r.pct.ax)}%</td><td>${r.any?r.correction.toFixed(0)+'°':'–'}</td><td>${r.loss.toFixed(1)}°</td><td>${r.any?Math.round(r.maxRod*100)+'%':'–'}</td><td>${r.any?Math.round(r.maxBend*100)+'%':'–'}</td><td><strong class="${W[VW[r.verdict]]}">${r.verdict}</strong></td></tr>`;}).join('');
 }
-const VERSION='1.1',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
+const VERSION='1.2',NOTICE='For education and research only. Not validated. Not for clinical use or clinical decision-making.',CREDIT='© 2026 Ganesalingam Narenthiran. All rights reserved. g.narenthiran@gmail.com';
 {const e=$('top0'),fit=()=>document.documentElement.style.setProperty('--head',e.offsetHeight+'px');new ResizeObserver(fit).observe(e);fit();}
 function summary(){const r=res,K=r.k,F=st.frac;return `Spine fixation studio, version ${VERSION}: virtual plan
 ${NOTICE}

@@ -1,6 +1,6 @@
 # Spine fixation studio
 
-Version 1.1, 24 December 2026. Model of spinal fracture fixation, occiput to sacrum.
+Version 1.2, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
 
 **Open the app: https://rasan17.github.io/spine/**
 
@@ -33,3 +33,7 @@ Levels are in `ALL` in model.js; `setRange(top, bottom)` fills `L` with the chos
 The CSV needs the `downloads` capability when the page runs as an artifact. Opened as a file or from a local server it uses an ordinary download.
 
 `verification/` holds the checks against CalculiX and published cadaver tests, with their results.
+
+## Colours of the rods and screws
+
+Rods are coloured by stress and screws by bending stress, as a share of the assumed limit: grey near 0%, yellow-green about 50%, amber about 80% (caution), red-orange 100% or more (fail). A selected screw keeps a turquoise head. Screw hold in bone is not shown by colour. Untick Display, Colour rods and screws by stress, to turn this off. The limits are assumptions, not clinical thresholds.
