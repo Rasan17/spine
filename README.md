@@ -1,6 +1,6 @@
 # Spine fixation studio
 
-Version 1.2, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
+Version 1.2.1, 25 December 2026. Model of spinal fracture fixation, occiput to sacrum.
 
 **Open the app: https://rasan17.github.io/spine/**
 
@@ -37,3 +37,13 @@ The CSV needs the `downloads` capability when the page runs as an artifact. Open
 ## Colours of the rods and screws
 
 Rods are coloured by stress and screws by bending stress, as a share of the assumed limit: grey near 0%, yellow-green about 50%, amber about 80% (caution), red-orange 100% or more (fail). A selected screw keeps a turquoise head. Screw hold in bone is not shown by colour. Untick Display, Colour rods and screws by stress, to turn this off. The limits are assumptions, not clinical thresholds.
+
+## Moving the model
+
+| | Mouse | Mac trackpad | Phone or tablet |
+|---|---|---|---|
+| Turn | Left-button drag | Click and drag | One finger |
+| Pan | Right-button drag, or Shift and drag | Shift or ⌘ and drag | Two fingers together |
+| Zoom | Scroll wheel | Two fingers up or down, or pinch | Pinch |
+
+The How to move button in the app shows the same guide.
